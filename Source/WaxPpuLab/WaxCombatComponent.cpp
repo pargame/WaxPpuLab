@@ -649,6 +649,16 @@ float UWaxCombatComponent::GetPitchRateLimit() const
 	return IsAttacking() ? GetActiveRotationProfile().MaxPitchRateDegPerSec : 0.0f;
 }
 
+float UWaxCombatComponent::GetHeadStabilizeTarget() const
+{
+	return IsAttacking() ? CurrentSpec.HeadStabilizeAlpha : 0.0f;
+}
+
+float UWaxCombatComponent::GetHeadStabilizeBlendSpeed() const
+{
+	return GetSettings().HeadStabilizeBlendSpeed;
+}
+
 float UWaxCombatComponent::GetHeadFollowScale() const
 {
 	return IsAttacking() ? CurrentSpec.HeadFollowScale : 1.0f;

@@ -102,6 +102,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="WaxDemo|UpperBody")
 	float GetAimPitch() const { return SmoothedAimPitch; }
 
+	/** AnimBP 머리 고정(Look At) 노드의 Alpha. 공격 DA의 HeadStabilizeAlpha를 부드럽게 따라감 */
+	UFUNCTION(BlueprintPure, Category="WaxDemo|UpperBody", meta = (BlueprintThreadSafe))
+	float GetHeadStabilizeAlpha() const { return SmoothedHeadStabilizeAlpha; }
+
 	UFUNCTION(BlueprintPure, Category="WaxDemo|UpperBody")
 	FRotator GetSpine01PitchRotation() const { return FRotator(0.0f, 0.0f, -SmoothedAimPitch * Spine01PitchWeight); }
 
@@ -274,5 +278,7 @@ public:
 	/** Returns first person camera component **/
 	UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
 
+private:
+	float SmoothedHeadStabilizeAlpha = 0.0f;
 };
 

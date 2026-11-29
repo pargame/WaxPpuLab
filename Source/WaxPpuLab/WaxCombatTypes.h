@@ -161,6 +161,10 @@ struct FWaxAttackSpec
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float HeadFollowScale = 1.0f;
 
+	/** 공격 동안 캐릭터 머리를 정면에 붙잡는 정도 (0~1). 동작이 머리를 앞뒤로 크게 흔들면 올림. 1이면 머리가 굳어 보이므로 0.5~0.7 권장 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float HeadStabilizeAlpha = 0.0f;
+
 	/** 선딜(Windup) 회전 제한 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rotation")
 	FWaxRotationProfile WindupRotation;
@@ -268,6 +272,10 @@ struct FWaxCombatSettings
 	/** 공격 중 이동 속도 배율 전환 속도 (1/초). 0이면 즉시 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement", meta = (ClampMin = "0.0"))
 	float MoveScaleBlendSpeed = 15.0f;
+
+	/** 공격 시작·종료 시 머리 붙잡기 정도가 바뀌는 속도 (1/초). 낮추면 서서히 잡고 풂, 0이면 즉시 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.0"))
+	float HeadStabilizeBlendSpeed = 12.0f;
 
 	/** 공격 종료 후 몸을 시선 방향으로 되돌리는 속도 (도/초) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rotation", meta = (ClampMin = "1.0"))

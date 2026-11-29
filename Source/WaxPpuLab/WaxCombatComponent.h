@@ -112,6 +112,12 @@ public:
 	/** 현재 공격의 머리 추종 배율 (공격 중이 아니면 1) */
 	float GetHeadFollowScale() const;
 
+	/** 현재 공격의 머리 붙잡기 목표치 (공격 중이 아니면 0) */
+	float GetHeadStabilizeTarget() const;
+
+	/** 머리 붙잡기 정도 전환 속도 (공격 DA Settings) */
+	float GetHeadStabilizeBlendSpeed() const;
+
 	/** 현재 공격 단계에서 점프 가능 여부 (비공격 시 항상 true) */
 	UFUNCTION(BlueprintPure, Category = "WaxCombat")
 	bool IsJumpAllowed() const;

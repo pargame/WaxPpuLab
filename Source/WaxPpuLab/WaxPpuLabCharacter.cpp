@@ -384,6 +384,10 @@ void AWaxPpuLabCharacter::UpdateUpperBodyAimPitch(float DeltaTime)
 		NewPitch = SmoothedAimPitch + FMath::Clamp(NewPitch - SmoothedAimPitch, -MaxStep, MaxStep);
 	}
 	SmoothedAimPitch = NewPitch;
+
+	const float StabilizeTarget = CombatComponent ? CombatComponent->GetHeadStabilizeTarget() : 0.0f;
+	const float StabilizeSpeed = CombatComponent ? CombatComponent->GetHeadStabilizeBlendSpeed() : 0.0f;
+	SmoothedHeadStabilizeAlpha = StabilizeSpeed > 0.0f ? FMath::FInterpTo(SmoothedHeadStabilizeAlpha, StabilizeTarget, DeltaTime, StabilizeSpeed) : StabilizeTarget;
 }
 
 void AWaxPpuLabCharacter::Tick(float DeltaTime)

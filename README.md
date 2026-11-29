@@ -118,6 +118,7 @@ Unreal Engine 5.9 (macOS Apple Silicon) Chaos Destruction + 물리 기반 ASMR �
 | 버터 텀블 세부 | 몬스터 DA → `ButterLocomotion`: `LayDownEaseExponent`, `MinSpeedScale`, `PostApexDriveRatio`, `MinTumbleOmega` |
 | 코어 튐·바운스음·정착·부활 연출 | 몬스터 DA → `Core`(`CorePopMaxAngularSpeedDeg`), `Core|BounceAudio`, `Core|Settle`, `Core|Revive` |
 | 1인칭 팔 시야·스케일, 시점 상하 한계, 공중 조작 | `DA_WaxPlayer` → `Camera|FirstPerson`, `Camera`(`ViewPitchMin/Max`), `Movement`(`AirControl`, `BrakingDecelerationFalling`), `DebrisKick`(`DebrisKickHeightOffset`) |
+| 공격 중 캐릭터 머리 흔들림 억제 | `DA_AttackSet_Unarmed` → 각 공격 `HeadStabilizeAlpha`(0~1, 발차기 0.6), 전환 속도 `Settings.HeadStabilizeBlendSpeed`. `ABP_WaxPlayer` AnimGraph의 DefaultSlot 뒤 `Look At(head)` 노드가 `UWaxAnimFunctionLibrary::GetHeadStabilizeAlpha`로 Alpha를 받음 |
 | 몇 % 깨지면 전체 붕괴 | 몬스터 DA → `Destruction.CollapseRemainingRatio` |
 | 깨짐·충돌 소리 | 몬스터 DA → `Audio`, `DestructionAudio`(`CrackSynth` 포함) |
 | 깨진 조각이 사라지는 시간·줄어드는 속도 | 몬스터 DA → `ShellPart`/`EyePart` → `FragmentLifeSecRange`, `FragmentShrinkSecRange`, `ClusterCrumbleDelaySec` |
