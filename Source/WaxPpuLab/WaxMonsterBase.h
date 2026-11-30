@@ -56,10 +56,10 @@ public:
 	/** 코어에서 왁스가 차오르는 부활 시작: 멈춘 채 숨기고, 맞으면 코어로 넘김 */
 	void BeginReviveFill(AWaxMonsterCore* InReviveCore);
 
-	/** 차오른 구(중심·반경, 월드 cm) 안쪽만 보이게 몸·눈 머티리얼 마스크 갱신 */
-	void SetReviveFill(const FVector& Center, float Radius);
+	/** 몸·눈을 코어 중심(월드)으로 Scale(0~1)만큼 오그라뜨려 그리고 표면을 울렁이게 함 (머티리얼 World Position Offset) */
+	void SetReviveFill(const FVector& Center, float Scale, float WobbleAmplitude);
 
-	/** 부활 완료: 마스크를 풀고 이동·충돌·틱을 되살림 */
+	/** 부활 완료: 원래 크기로 되돌리고 이동·충돌·틱을 되살림 */
 	void FinishReviveFill();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxMonster")

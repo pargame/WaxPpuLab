@@ -195,7 +195,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 			}
 			else
 			{
-				UpdateFill();
+				UpdateFill(DeltaTime);
 			}
 		}
 	}
@@ -210,7 +210,7 @@ bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 
 	// 몸과 같은 피격 기준: 조각 중심이 타격 반경 안. 파편 GC가 없으면 통짜 메시 중심으로 판정.
 	// 왁스가 차오르는 중에는 차오른 구에 닿기만 해도 맞음
-	const float FillRadius = CoreState == EWaxCoreState::Filling ? GetFillAlpha() * FillMaxRadius : 0.0f;
+	const float FillRadius = CoreState == EWaxCoreState::Filling ? VisualFillAlpha * FillBodyRadius : 0.0f;
 	const bool bPieceHit = (FillRadius > 0.0f && FVector::Dist(CoreMesh->GetComponentLocation(), Payload.Center) <= Payload.Radius + FillRadius)
 		|| (bHasBreakableCollection
 			? CorePart->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius)
@@ -226,7 +226,7 @@ bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 	ReviveRegenPauseRemaining = D.ReviveRegenPauseAfterHitSec;
 	if (ReviveGauge > 0.0f)
 	{
-		ReviveGauge = FMath::Max(0.0f, ReviveGauge - Damage);
+		ReviveGauge = FMath::Max(0.0f, ReviveGauge - Damage * D.ReviveRewindScale);
 		if (CoreState == EWaxCoreState::Filling && ReviveGauge < D.ReviveFillStartRatio)
 		{
 			CancelFill();
@@ -345,26 +345,19 @@ void AWaxMonsterCore::StartFill()
 	Monster->bShowDebugStatus = bShowDebugStatus;
 	Monster->FinishSpawning(SpawnTransform);
 
-	// 코어는 물리를 멈추고 몬스터 몸속 코어 자리로 떠오르며, 그 중심에서 왁스 마스크 구가 커짐
+	// 코어는 물리를 멈추고 몬스터 몸속 코어 자리로 떠오르며, 몸이 그 중심에서 부풀어 나옴
 	CoreMesh->SetSimulatePhysics(false);
 	CoreMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FillStartCoreLocation = CoreLoc;
 	FillTargetCoreLocation = Monster->CoreMesh ? Monster->CoreMesh->GetComponentLocation() : SpawnTransform.GetLocation();
 
-	FVector BoundsOrigin;
-	FVector BoundsExtent;
-	Monster->GetActorBounds(false, BoundsOrigin, BoundsExtent);
-	FillMaxRadius = 0.0f;
-	for (int32 Corner = 0; Corner < 8; ++Corner)
-	{
-		const FVector Point = BoundsOrigin + BoundsExtent * FVector((Corner & 1) ? 1.0f : -1.0f, (Corner & 2) ? 1.0f : -1.0f, (Corner & 4) ? 1.0f : -1.0f);
-		FillMaxRadius = FMath::Max(FillMaxRadius, static_cast<float>(FVector::Dist(Point, FillTargetCoreLocation)));
-	}
+	FillBodyRadius = FMath::Max(CoreData().CapsuleRadius, CoreData().CapsuleHalfHeight);
+	VisualFillAlpha = GetFillAlpha();
 
 	FillingMonster = Monster;
 	Monster->BeginReviveFill(this);
 	CoreState = EWaxCoreState::Filling;
-	UpdateFill();
+	UpdateFill(0.0f);
 	BP_OnCoreReviveStarted();
 }
 
@@ -380,7 +373,7 @@ void AWaxMonsterCore::CancelFill()
 	CoreMesh->SetSimulatePhysics(true);
 }
 
-void AWaxMonsterCore::UpdateFill()
+void AWaxMonsterCore::UpdateFill(float DeltaTime)
 {
 	if (!IsValid(FillingMonster))
 	{
@@ -388,10 +381,13 @@ void AWaxMonsterCore::UpdateFill()
 		CancelFill();
 		return;
 	}
-	const float Alpha = GetFillAlpha();
-	const FVector CoreLoc = FMath::Lerp(FillStartCoreLocation, FillTargetCoreLocation, FMath::InterpEaseInOut(0.0f, 1.0f, Alpha, 2.0f));
+	// 오를 때는 게이지를 그대로 따르고, 맞아서 떨어지면 크기만 부드럽게 따라 줄어듦
+	const UWaxMonsterDataAsset& D = CoreData();
+	const float Target = GetFillAlpha();
+	VisualFillAlpha = Target >= VisualFillAlpha || DeltaTime <= 0.0f ? Target : FMath::FInterpTo(VisualFillAlpha, Target, DeltaTime, D.ReviveVisualShrinkSpeed);
+	const FVector CoreLoc = FMath::Lerp(FillStartCoreLocation, FillTargetCoreLocation, FMath::InterpEaseInOut(0.0f, 1.0f, VisualFillAlpha, 2.0f));
 	CoreMesh->SetWorldLocation(CoreLoc);
-	FillingMonster->SetReviveFill(CoreLoc, Alpha * FillMaxRadius);
+	FillingMonster->SetReviveFill(CoreLoc, VisualFillAlpha, D.ReviveWobbleAmplitude * (1.0f - VisualFillAlpha));
 }
 
 void AWaxMonsterCore::FinishRevive()

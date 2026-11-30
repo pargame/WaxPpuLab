@@ -461,6 +461,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
 	float ReviveRegenPauseAfterHitSec = 1.5f;
 
+	/** 부활 게이지 되감기 배율 (코어 내구 타격량 대비). 낮추면 부활 중인 왁스가 더 버팀 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
+	float ReviveRewindScale = 0.5f;
+
+	/** 맞아서 게이지가 떨어졌을 때 몸 크기가 따라 줄어드는 속도 (보간 속도, 1/s). 키우면 빨리 줄어듦 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.1"))
+	float ReviveVisualShrinkSpeed = 6.0f;
+
+	/** 부풀어 나오는 왁스 표면의 울렁임 크기 (cm). 다 찰수록 줄어 0이 됨. 0이면 울렁임 없음 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
+	float ReviveWobbleAmplitude = 6.0f;
+
+	/** 울렁임 속도 (rad/s). 키우면 빨리 출렁임 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
+	float ReviveWobbleSpeed = 5.0f;
+
+	/** 울렁임 공간 주파수 (1/cm). 키우면 물결이 잘아짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
+	float ReviveWobbleFrequency = 0.04f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	TObjectPtr<USoundBase> CoreBounceSound = nullptr;
 

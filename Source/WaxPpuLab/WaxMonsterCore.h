@@ -93,7 +93,7 @@ private:
 	float GetFillAlpha() const;
 	void StartFill();
 	void CancelFill();
-	void UpdateFill();
+	void UpdateFill(float DeltaTime);
 	void FinishRevive();
 
 	UPROPERTY(Transient)
@@ -109,7 +109,10 @@ private:
 	EWaxCoreState CoreState = EWaxCoreState::Falling;
 	FVector FillStartCoreLocation = FVector::ZeroVector;
 	FVector FillTargetCoreLocation = FVector::ZeroVector;
-	float FillMaxRadius = 0.0f;
+	/** 부활 몬스터의 대략적 몸 반경 (cm). 차오르는 중 피격 판정에 씀 */
+	float FillBodyRadius = 0.0f;
+	/** 화면에 보이는 차오름 비율. 게이지가 떨어지면 부드럽게 따라 줄어듦 */
+	float VisualFillAlpha = 0.0f;
 	float ReviveGauge = 0.0f;
 	float ReviveRegenPauseRemaining = 0.0f;
 	float SpawnInvulnerableRemaining = 0.0f;

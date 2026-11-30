@@ -374,17 +374,21 @@ void AWaxMonsterBase::BeginReviveFill(AWaxMonsterCore* InReviveCore)
 			}
 		}
 	}
-	SetReviveFill(GetActorLocation(), 0.0f);
+	SetReviveFill(GetActorLocation(), 0.0f, 0.0f);
 }
 
-void AWaxMonsterBase::SetReviveFill(const FVector& Center, float Radius)
+void AWaxMonsterBase::SetReviveFill(const FVector& Center, float Scale, float WobbleAmplitude)
 {
+	const UWaxMonsterDataAsset& D = GetMonsterData();
 	for (UMaterialInstanceDynamic* MID : ReviveFillMaterials)
 	{
 		if (MID)
 		{
 			MID->SetVectorParameterValue(TEXT("ReviveCenter"), FLinearColor(Center.X, Center.Y, Center.Z, 1.0f));
-			MID->SetScalarParameterValue(TEXT("ReviveRadius"), Radius);
+			MID->SetScalarParameterValue(TEXT("ReviveScale"), Scale);
+			MID->SetScalarParameterValue(TEXT("ReviveWobble"), WobbleAmplitude);
+			MID->SetScalarParameterValue(TEXT("ReviveWobbleSpeed"), D.ReviveWobbleSpeed);
+			MID->SetScalarParameterValue(TEXT("ReviveWobbleFrequency"), D.ReviveWobbleFrequency);
 		}
 	}
 }
@@ -392,8 +396,7 @@ void AWaxMonsterBase::SetReviveFill(const FVector& Center, float Radius)
 void AWaxMonsterBase::FinishReviveFill()
 {
 	ReviveCore = nullptr;
-	// 머티리얼 기본값과 같은 큰 반경으로 마스크를 풂
-	SetReviveFill(GetActorLocation(), 1.0e7f);
+	SetReviveFill(GetActorLocation(), 1.0f, 0.0f);
 	if (CoreMesh)
 	{
 		CoreMesh->SetVisibility(GetMonsterData().CoreMeshAsset != nullptr);
