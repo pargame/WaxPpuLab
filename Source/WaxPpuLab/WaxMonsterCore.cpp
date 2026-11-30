@@ -367,9 +367,9 @@ void AWaxMonsterCore::SpawnOrbs()
 		OrbInstances->SetMaterial(0, D.CoreOrbMaterial);
 	}
 
+	UWorld* World = GetWorld();
 	TArray<FVector> Centers;
 	CorePart->GetBrokenLeafWorldCenters(Centers);
-	UWorld* World = GetWorld();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(WaxCoreOrbFloor), false, this);
 	for (const FVector& Center : Centers)
 	{

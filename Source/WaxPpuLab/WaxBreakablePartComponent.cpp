@@ -837,7 +837,8 @@ void UWaxBreakablePartComponent::GetBrokenLeafWorldCenters(TArray<FVector>& OutC
 	const TManagedArray<int32>& TransformToGeometry = GeomCol->TransformToGeometryIndex;
 	const TManagedArray<FBox>& LocalBoxes = GeomCol->BoundingBox;
 	const FTransform ComponentToWorld = Collection->GetComponentTransform();
-	for (const int32 Leaf : BrokenLeafIndices)
+	// 한 번에 통째로 깨지면 조각 단위 깨짐 이벤트가 오지 않을 수 있어 모든 잎을 대상으로 함
+	for (const int32 Leaf : LeafNodeIndices)
 	{
 		if (!Current.IsValidIndex(Leaf) || !TransformToGeometry.IsValidIndex(Leaf) || !LocalBoxes.IsValidIndex(TransformToGeometry[Leaf]))
 		{
