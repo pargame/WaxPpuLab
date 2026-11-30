@@ -115,6 +115,7 @@ private:
 	void Shatter();
 	void SpawnOrbs();
 	void UpdateOrbs();
+	void QueueAbsorbIfPlayerNear();
 	void BeginAbsorb();
 	void UpdateAbsorb();
 	void FinishAbsorb();
@@ -151,6 +152,8 @@ private:
 	TArray<FWaxCoreOrb> Orbs;
 	FVector AbsorbCenter = FVector::ZeroVector;
 	TWeakObjectPtr<APawn> AbsorbTarget;
+	/** 조각난 뒤 플레이어가 한 번이라도 흡수 거리에 들어오면 예약. 구체가 다 떠오르면 흡수 시작 */
+	bool bAbsorbQueued = false;
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
 	float Integrity = 1.0f;

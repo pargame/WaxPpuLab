@@ -459,6 +459,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
 	float CoreAbsorbRadius = 250.0f;
 
+	/** 다 떠오른 뒤 흡수를 시작하기 전 잠깐 머무는 시간 (초). 흡수는 이 연출이 끝난 뒤에만 시작 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreOrbHoldSec = 0.2f;
+
 	/** 구체가 플레이어에게 날아가는 시간 (초). 줄이면 빨리 빨려 들어감 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.05"))
 	float CoreAbsorbFlySec = 0.45f;

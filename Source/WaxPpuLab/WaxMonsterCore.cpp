@@ -173,6 +173,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 
 	if (CoreState == EWaxCoreState::Shattered)
 	{
+		QueueAbsorbIfPlayerNear();
 		if (StateElapsed >= CoreData().CorePart.FragmentLifeSecRange.X)
 		{
 			SpawnOrbs();
@@ -288,6 +289,7 @@ void AWaxMonsterCore::Shatter()
 	CoreState = EWaxCoreState::Shattered;
 	StateElapsed = 0.0f;
 	AbsorbCenter = CoreGC->Bounds.Origin;
+	bAbsorbQueued = false;
 
 	// 물리 대리 메시를 끄고 GC를 떼어 Dynamic으로 풀어 준 뒤 한 번에 산산조각 냄 (원형 → 완전 조각, 부분 파괴 없음)
 	CoreMesh->SetSimulatePhysics(false);
@@ -402,11 +404,24 @@ void AWaxMonsterCore::UpdateOrbs()
 	}
 	OrbInstances->MarkRenderStateDirty();
 
+	QueueAbsorbIfPlayerNear();
+	if (bAbsorbQueued && StateElapsed >= D.CoreOrbRiseSec + D.CoreOrbHoldSec)
+	{
+		BeginAbsorb();
+	}
+}
+
+void AWaxMonsterCore::QueueAbsorbIfPlayerNear()
+{
+	if (bAbsorbQueued)
+	{
+		return;
+	}
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (Player && FVector::Dist(Player->GetActorLocation(), AbsorbCenter) <= D.CoreAbsorbRadius)
+	if (Player && FVector::Dist(Player->GetActorLocation(), AbsorbCenter) <= CoreData().CoreAbsorbRadius)
 	{
 		AbsorbTarget = Player;
-		BeginAbsorb();
+		bAbsorbQueued = true;
 	}
 }
 
