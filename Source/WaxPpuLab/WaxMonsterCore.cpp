@@ -78,6 +78,7 @@ void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass
 
 	ReviveGauge = 0.0f;
 	ReviveRegenPauseRemaining = 0.0f;
+	SpawnInvulnerableRemaining = CoreData().CoreSpawnInvulnerableSec;
 
 	// 온전한 동안 물리·충돌·바운스 소리는 CoreMesh가 맡고, 겉모습은 거기에 Kinematic으로 붙은 파편 GC가 보여 줌
 	Integrity = 1.0f;
@@ -153,6 +154,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 	}
 
 	StateElapsed += DeltaTime;
+	SpawnInvulnerableRemaining = FMath::Max(0.0f, SpawnInvulnerableRemaining - DeltaTime);
 	UpdateHitShake(DeltaTime);
 	DrawDebugStatus();
 
@@ -201,7 +203,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 
 bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload)
 {
-	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f)
+	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f || SpawnInvulnerableRemaining > 0.0f)
 	{
 		return false;
 	}

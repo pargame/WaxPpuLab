@@ -399,6 +399,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break", meta = (ClampMin = "1.0"))
 	float CoreHardness = 960000.0f;
 
+	/** 코어가 생긴 직후 타격을 무시하는 시간 (초). 몸을 부순 마지막 콤보 타격이 바로 코어를 치지 않게 함. 0이면 무적 없음 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break", meta = (ClampMin = "0.0"))
+	float CoreSpawnInvulnerableSec = 0.5f;
+
 	/** 코어가 맞고 버틸 때 흔들림 크기 (cm, 타격 방향). 키우면 크게 흔들림, 0이면 안 흔들림 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction", meta = (ClampMin = "0.0"))
 	float CoreHitShakeAmplitude = 4.0f;

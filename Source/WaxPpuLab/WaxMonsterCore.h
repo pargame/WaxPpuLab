@@ -112,6 +112,7 @@ private:
 	float FillMaxRadius = 0.0f;
 	float ReviveGauge = 0.0f;
 	float ReviveRegenPauseRemaining = 0.0f;
+	float SpawnInvulnerableRemaining = 0.0f;
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
 	float Integrity = 1.0f;
