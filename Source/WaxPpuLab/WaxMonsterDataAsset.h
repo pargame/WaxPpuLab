@@ -399,6 +399,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break", meta = (ClampMin = "1.0"))
 	float CoreHardness = 960000.0f;
 
+	/** 코어가 맞고 버틸 때 흔들림 크기 (cm, 타격 방향). 키우면 크게 흔들림, 0이면 안 흔들림 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction", meta = (ClampMin = "0.0"))
+	float CoreHitShakeAmplitude = 4.0f;
+
+	/** 흔들림 지속 시간 (초). 이 시간 동안 줄어들며 멈춤 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction", meta = (ClampMin = "0.0"))
+	float CoreHitShakeDuration = 0.25f;
+
+	/** 흔들림 진동수 (Hz). 키우면 더 잘게 떨림 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction", meta = (ClampMin = "0.0"))
+	float CoreHitShakeFrequency = 18.0f;
+
+	/** 코어가 맞고 버틸 때 소리. 비우면 무음 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction")
+	TObjectPtr<USoundBase> CoreHitSound = nullptr;
+
+	/** 코어 피격 소리 볼륨 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction", meta = (ClampMin = "0.0"))
+	float CoreHitSoundVolume = 0.6f;
+
+	/** 코어 피격 소리 피치 배율 범위 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction")
+	FVector2D CoreHitSoundPitchRange = FVector2D(0.9f, 1.1f);
+
 	/** 조각난 코어 파편의 물리·수명 설정. 흡수 전까지 남아야 하므로 FragmentLifeSecRange를 길게 둠 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break")
 	FWaxBreakablePartSettings CorePart;

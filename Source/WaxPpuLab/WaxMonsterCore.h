@@ -83,6 +83,8 @@ private:
 	void HandleCoreHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
 	void Shatter();
+	void StartHitShake(const FVector& Direction);
+	void UpdateHitShake(float DeltaTime);
 	void DrawDebugStatus() const;
 	void BeginReviving();
 	void FinishReviving();
@@ -99,6 +101,8 @@ private:
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
 	float Integrity = 1.0f;
+	FVector HitShakeDirection = FVector::ZeroVector;
+	float HitShakeRemaining = 0.0f;
 	bool bHasBreakableCollection = false;
 	double NextAllowedBounceSoundTime = 0.0;
 };

@@ -169,6 +169,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 	}
 
 	StateElapsed += DeltaTime;
+	UpdateHitShake(DeltaTime);
 	DrawDebugStatus();
 
 	if (CoreState == EWaxCoreState::Shattered)
@@ -228,10 +229,18 @@ bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 		return false;
 	}
 
-	Integrity = FMath::Max(0.0f, Integrity - Payload.Strain / FMath::Max(1.0f, CoreData().CoreHardness));
+	const UWaxMonsterDataAsset& D = CoreData();
+	Integrity = FMath::Max(0.0f, Integrity - Payload.Strain / FMath::Max(1.0f, D.CoreHardness));
 	if (Integrity <= 0.0f)
 	{
 		Shatter();
+		return true;
+	}
+
+	StartHitShake(Payload.AimDirection);
+	if (D.CoreHitSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, D.CoreHitSound, CoreMesh->Bounds.Origin, D.CoreHitSoundVolume, FMath::FRandRange(D.CoreHitSoundPitchRange.X, D.CoreHitSoundPitchRange.Y));
 	}
 	return true;
 }
@@ -255,6 +264,32 @@ void AWaxMonsterCore::Shatter()
 	CorePart->ShatterWhole();
 
 	OnCorePermanentlyKilled.Broadcast(this);
+}
+
+void AWaxMonsterCore::StartHitShake(const FVector& Direction)
+{
+	const FVector Flat = Direction.GetSafeNormal2D();
+	HitShakeDirection = Flat.IsNearlyZero() ? FVector::ForwardVector : Flat;
+	HitShakeRemaining = CoreData().CoreHitShakeDuration;
+}
+
+void AWaxMonsterCore::UpdateHitShake(float DeltaTime)
+{
+	// 물리 몸체(CoreMesh)는 그대로 두고 보이는 GC만 흔듦 (굴러가지 않음)
+	if (HitShakeRemaining <= 0.0f || !CoreGC || CoreGC->GetAttachParent() != CoreMesh)
+	{
+		return;
+	}
+	const UWaxMonsterDataAsset& D = CoreData();
+	HitShakeRemaining = FMath::Max(0.0f, HitShakeRemaining - DeltaTime);
+	const float Duration = FMath::Max(KINDA_SMALL_NUMBER, D.CoreHitShakeDuration);
+	const float Elapsed = Duration - HitShakeRemaining;
+	const float Decay = HitShakeRemaining / Duration;
+	const float Offset = D.CoreHitShakeAmplitude * Decay * FMath::Sin(Elapsed * D.CoreHitShakeFrequency * 2.0f * PI);
+	// 부모 스케일이 상대 위치에 곱해지므로 나눠서 월드 cm 기준을 맞춤
+	const FVector ParentScale = CoreMesh->GetComponentScale();
+	const FVector LocalDir = CoreMesh->GetComponentTransform().InverseTransformVectorNoScale(HitShakeDirection);
+	CoreGC->SetRelativeLocation(LocalDir * Offset / FMath::Max(KINDA_SMALL_NUMBER, ParentScale.GetAbsMax()));
 }
 
 void AWaxMonsterCore::DrawDebugStatus() const

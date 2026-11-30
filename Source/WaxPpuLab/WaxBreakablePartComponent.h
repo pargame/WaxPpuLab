@@ -117,6 +117,7 @@ private:
 	void HandleChaosBreakEvent(const FChaosBreakEvent& BreakEvent);
 
 	void BuildLeafCache();
+	/** 타격 누적: 반경 안 몸에 붙은 조각(클러스터 포함)의 남은 강도(엔진 InternalStrain)를 타격 세기만큼 영구히 깎음. 0 이하가 되면 엔진이 깸 */
 	void ApplyStrain(const FVector& WorldImpactPoint, float Strain, float Radius);
 	bool NeedsAnchorRule() const;
 	void ExtendLooseRule();
@@ -133,9 +134,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<URadialFalloff> MaskFalloff;
-
-	UPROPERTY(Transient)
-	TObjectPtr<URadialFalloff> StrainFalloff;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UUniformInteger> StateValue;
@@ -157,6 +155,10 @@ private:
 
 	/** 에셋 기준 조각별 컴포넌트 공간 자세. 몸에 붙은 조각의 현재 위치 계산에 사용 */
 	TArray<FTransform3f> RestComponentSpace;
+	/** 에셋 기준 노드별(클러스터 포함) 컴포넌트 공간 중심. 클러스터는 아래 잎 중심의 평균 */
+	TArray<FVector> RestNodeCenters;
+	/** 노드별 아래 잎 목록 (잎 자신 포함) */
+	TArray<TArray<int32>> NodeLeaves;
 	int32 RemovalSeed = 0;
 	/** 떨어진 조각 충돌 프로필을 적용한 조각 수 (새 조각이 생겼을 때만 다시 적용) */
 	int32 LooseProfileAppliedCount = 0;

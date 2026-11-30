@@ -153,6 +153,33 @@ void UWaxBreakablePartComponent::BuildLeafCache()
 	}
 	RestComponentSpace.Reset();
 	GeometryCollectionAlgo::GlobalMatrices(GeomCol->Transform, GeomCol->Parent, AllIndices, RestComponentSpace);
+
+	const TManagedArray<int32>& TransformToGeometry = GeomCol->TransformToGeometryIndex;
+	const TManagedArray<FBox>& LocalBoxes = GeomCol->BoundingBox;
+	const TManagedArray<int32>& Parents = GeomCol->Parent;
+	RestNodeCenters.Init(FVector::ZeroVector, NumTransforms);
+	NodeLeaves.Reset();
+	NodeLeaves.SetNum(NumTransforms);
+	for (const int32 Leaf : LeafNodeIndices)
+	{
+		if (!TransformToGeometry.IsValidIndex(Leaf) || !LocalBoxes.IsValidIndex(TransformToGeometry[Leaf]) || !RestComponentSpace.IsValidIndex(Leaf))
+		{
+			continue;
+		}
+		const FVector Center = FTransform(RestComponentSpace[Leaf]).TransformPosition(LocalBoxes[TransformToGeometry[Leaf]].GetCenter());
+		for (int32 Node = Leaf; Node != INDEX_NONE && Node < NumTransforms; Node = Parents[Node])
+		{
+			RestNodeCenters[Node] += Center;
+			NodeLeaves[Node].Add(Leaf);
+		}
+	}
+	for (int32 i = 0; i < NumTransforms; ++i)
+	{
+		if (NodeLeaves[i].Num() > 0)
+		{
+			RestNodeCenters[i] /= static_cast<double>(NodeLeaves[i].Num());
+		}
+	}
 }
 
 void UWaxBreakablePartComponent::EnsureFieldNodes()
@@ -160,7 +187,6 @@ void UWaxBreakablePartComponent::EnsureFieldNodes()
 	if (!MaskFalloff)
 	{
 		MaskFalloff = NewObject<URadialFalloff>(this);
-		StrainFalloff = NewObject<URadialFalloff>(this);
 		StateValue = NewObject<UUniformInteger>(this);
 		UniformStrain = NewObject<UUniformScalar>(this);
 		UniformVelocity = NewObject<UUniformVector>(this);
@@ -203,10 +229,66 @@ void UWaxBreakablePartComponent::ApplyStrain(const FVector& WorldImpactPoint, fl
 {
 	EnsureFieldNodes();
 
-	// 타격은 Strain만 가함. 반경 안을 Dynamic으로 바꾸면 반경이 큰 공격(발차기)에서 본체까지 Dynamic이 되어 몸에서 떨어져 나가고 수명 타이머가 흐름.
+	// 타격은 강도만 깎음(Dynamic 전환 없음). 반경 안을 Dynamic으로 바꾸면 반경이 큰 공격(발차기)에서 본체까지 떨어져 나감.
 	// 떨어진 조각의 Dynamic 전환은 EnforceAnchorRule이 맡음
-	StrainFalloff->SetRadialFalloff(Strain, GetPartSettings().StrainEdgeRatio, 1.0f, 0.0f, Radius, WorldImpactPoint, EFieldFalloffType::Field_Falloff_Linear);
-	Collection->ApplyPhysicsField(true, EGeometryCollectionPhysicsTypeEnum::Chaos_ExternalClusterStrain, nullptr, StrainFalloff);
+	FGeometryCollectionPhysicsProxy* Proxy = Collection ? Collection->GetPhysicsProxy() : nullptr;
+	Chaos::FPhysicsSolver* Solver = Proxy ? Proxy->GetSolver<Chaos::FPhysicsSolver>() : nullptr;
+	if (!Solver || Radius <= 0.0f || RestNodeCenters.Num() != RestComponentSpace.Num())
+	{
+		return;
+	}
+
+	// 몸에 붙은(떨어지지 않은) 조각만 대상. 떨어진 조각은 기준 자세 위치가 실제와 달라 판정에서 뺌
+	FGeometryDynamicCollection* Dyn = Collection->GetDynamicCollection();
+	TOptional<FGeometryCollectionDynamicStateFacade> DynamicState;
+	if (Dyn && Dyn->GetNumTransforms() == RestComponentSpace.Num())
+	{
+		DynamicState.Emplace(*Dyn);
+	}
+	const bool bUseDynamicState = DynamicState.IsSet() && DynamicState->IsValid();
+
+	const FTransform ComponentToWorld = Collection->GetComponentTransform();
+	const float EdgeRatio = GetPartSettings().StrainEdgeRatio;
+	TArray<TPair<int32, float>> Damage;
+	for (int32 Node = 0; Node < RestNodeCenters.Num(); ++Node)
+	{
+		if (NodeLeaves[Node].Num() == 0)
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist(ComponentToWorld.TransformPosition(RestNodeCenters[Node]), WorldImpactPoint);
+		if (Dist > Radius)
+		{
+			continue;
+		}
+		if (bUseDynamicState && !NodeLeaves[Node].ContainsByPredicate([&](int32 Leaf) { return IsLeafAttached(*DynamicState, *Dyn, Leaf); }))
+		{
+			continue;
+		}
+		Damage.Emplace(Node, Strain * FMath::Lerp(1.0f, EdgeRatio, Dist / Radius));
+	}
+	if (Damage.Num() == 0)
+	{
+		return;
+	}
+
+	Solver->EnqueueCommandImmediate([Proxy, Solver, Damage = MoveTemp(Damage)]()
+	{
+		Chaos::FPBDRigidsEvolution* Evolution = Solver->GetEvolution();
+		if (!Evolution)
+		{
+			return;
+		}
+		Chaos::FRigidClustering& Clustering = Evolution->GetRigidClustering();
+		for (const TPair<int32, float>& Entry : Damage)
+		{
+			if (Chaos::FPBDRigidClusteredParticleHandle* Handle = Proxy->GetParticle_Internal(Entry.Key))
+			{
+				// SetInternalStrain이 최상위 덩어리를 깨짐 검사 대상으로 표시하고, 남은 강도가 0 이하인 자식은 엔진이 떼어 냄
+				Clustering.SetInternalStrain(Handle, FMath::Max(0.0f, Handle->GetInternalStrains() - Entry.Value));
+			}
+		}
+	});
 	RefreshTickEnabled();
 }
 
