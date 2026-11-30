@@ -351,7 +351,9 @@ void UWaxDestructibleComponent::HandleChaosCollisionEvent(const FChaosPhysicsCol
 
 	PlayOneShotCrack(CollisionInfo.Location, Intensity, CutoffHz, DecaySec, PitchOffset, ColProfile);
 	const float ExpDelay = -FMath::Loge(FMath::Max(0.05f, FMath::FRand())) * Data().MinCollisionAudioInterval;
-	NextAllowedCollisionSoundTime = Now + FMath::Clamp(ExpDelay, Data().MinCollisionAudioInterval * 0.5f, Data().MinCollisionAudioInterval * 3.0f);
+	const float MinIntervalScale = FMath::Min(T.CollisionIntervalJitterScale.X, T.CollisionIntervalJitterScale.Y);
+	const float MaxIntervalScale = FMath::Max(T.CollisionIntervalJitterScale.X, T.CollisionIntervalJitterScale.Y);
+	NextAllowedCollisionSoundTime = Now + FMath::Clamp(ExpDelay, Data().MinCollisionAudioInterval * MinIntervalScale, Data().MinCollisionAudioInterval * MaxIntervalScale);
 }
 
 void UWaxDestructibleComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -413,12 +415,13 @@ void UWaxDestructibleComponent::PlayOneShotCrack(const FVector& Location, float 
 	AudioComp->SetWorldLocation(Location);
 	AudioComp->RegisterComponent();
 
-	const float FinalIntensity = FMath::Clamp(Intensity * Profile.MasterIntensity, 0.02f, 1.5f);
-	const float FinalPitchOffset = FMath::Clamp(PitchOffset, -6.0f, 6.0f);
+	const FWaxCrackSynthTuning& T = Data().CrackSynth;
+	const float FinalIntensity = FMath::Clamp(Intensity * Profile.MasterIntensity, static_cast<float>(T.OutputIntensityClamp.X), static_cast<float>(T.OutputIntensityClamp.Y));
+	const float FinalPitchOffset = FMath::Clamp(PitchOffset, static_cast<float>(T.OutputPitchClamp.X), static_cast<float>(T.OutputPitchClamp.Y));
 
 	AudioComp->SetFloatParameter(TEXT("Intensity"), FinalIntensity);
-	AudioComp->SetFloatParameter(TEXT("CutoffHz"), FMath::Clamp(CutoffHz, 2400.0f, 16000.0f));
-	AudioComp->SetFloatParameter(TEXT("DecaySec"), FMath::Clamp(DecaySec, 0.025f, 0.28f));
+	AudioComp->SetFloatParameter(TEXT("CutoffHz"), FMath::Clamp(CutoffHz, static_cast<float>(T.OutputCutoffHzClamp.X), static_cast<float>(T.OutputCutoffHzClamp.Y)));
+	AudioComp->SetFloatParameter(TEXT("DecaySec"), FMath::Clamp(DecaySec, static_cast<float>(T.OutputDecaySecClamp.X), static_cast<float>(T.OutputDecaySecClamp.Y)));
 	AudioComp->SetFloatParameter(TEXT("PitchOffset"), FinalPitchOffset);
 	AudioComp->SetFloatParameter(TEXT("CrackleGain"), Profile.CrackleGain);
 	AudioComp->SetFloatParameter(TEXT("SnapGain"), Profile.SnapGain);

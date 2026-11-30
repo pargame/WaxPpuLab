@@ -273,8 +273,18 @@ void AWaxPpuLabCharacter::ApplyPlayerData()
 	}
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
+		Move->MaxWalkSpeed = PlayerData->MaxWalkSpeed;
+		Move->JumpZVelocity = PlayerData->JumpZVelocity;
+		Move->GravityScale = PlayerData->GravityScale;
+		Move->MaxAcceleration = PlayerData->MaxAcceleration;
+		Move->BrakingDecelerationWalking = PlayerData->BrakingDecelerationWalking;
+		Move->GroundFriction = PlayerData->GroundFriction;
 		Move->AirControl = PlayerData->AirControl;
 		Move->BrakingDecelerationFalling = PlayerData->BrakingDecelerationFalling;
+	}
+	if (CombatComponent)
+	{
+		CombatComponent->SetBaseMaxWalkSpeed(PlayerData->MaxWalkSpeed);
 	}
 	ApplyViewPitchLimits();
 }

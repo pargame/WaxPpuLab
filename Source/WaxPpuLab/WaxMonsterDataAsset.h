@@ -188,6 +188,10 @@ struct FWaxCrackSynthTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Collision")
 	FVector2D CollisionIntensityJitter = FVector2D(0.88f, 1.10f);
 
+	/** 충돌음 최소 간격에 곱해지는 무작위 지연 배율 범위 (최소, 최대) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Collision")
+	FVector2D CollisionIntervalJitterScale = FVector2D(0.5f, 3.0f);
+
 	/** 경도 구역이 아직 버틸 때 나는 짧은 균열음 세기 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ZoneHit", meta = (ClampMin = "0.0"))
 	float ZoneHitIntensity = 0.5f;
@@ -203,6 +207,22 @@ struct FWaxCrackSynthTuning
 	/** 경도 구역 균열음 피치 오프셋 (반음) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ZoneHit")
 	float ZoneHitPitchOffset = 1.0f;
+
+	/** 최종 출력 세기 허용 범위 (최소, 최대) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OutputClamp")
+	FVector2D OutputIntensityClamp = FVector2D(0.02f, 1.5f);
+
+	/** 최종 출력 컷오프 주파수 허용 범위 (Hz, 최소·최대) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OutputClamp")
+	FVector2D OutputCutoffHzClamp = FVector2D(2400.0f, 16000.0f);
+
+	/** 최종 출력 감쇠 시간 허용 범위 (초, 최소·최대) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OutputClamp")
+	FVector2D OutputDecaySecClamp = FVector2D(0.025f, 0.28f);
+
+	/** 최종 출력 피치 오프셋 허용 범위 (반음, 최소·최대) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OutputClamp")
+	FVector2D OutputPitchClamp = FVector2D(-6.0f, 6.0f);
 };
 
 USTRUCT(BlueprintType)
@@ -286,6 +306,10 @@ struct FWaxButterLocomotionSettings
 	/** 굴림 목표의 실시간 추적 비율. 0: 눕는 순간 플레이어가 있던 지점으로만 감, 1: 매 굴림마다 현재 플레이어 위치를 따라감, 사이 값은 두 지점 사이를 노림 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tumble", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float TargetTrackingRatio = 0.0f;
+
+	/** 텀블 중 벽 등에 막혀 의도한 전진 거리 대비 이 비율 미만만 움직이면 굴림을 중단하고 일어섬 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tumble", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float BlockedForwardRatioThreshold = 0.45f;
 };
 
 UCLASS(BlueprintType)

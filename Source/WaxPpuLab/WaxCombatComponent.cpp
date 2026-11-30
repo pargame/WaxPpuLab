@@ -809,6 +809,11 @@ bool UWaxCombatComponent::IsJumpAllowed() const
 	return !IsAttacking() || CurrentSpec.GetPhaseMovement(Phase).bAllowJump;
 }
 
+void UWaxCombatComponent::SetBaseMaxWalkSpeed(float InSpeed)
+{
+	BaseMaxWalkSpeed = FMath::Max(0.0f, InSpeed);
+}
+
 void UWaxCombatComponent::UpdateMovementLimit(float DeltaTime)
 {
 	UCharacterMovementComponent* Movement = OwnerCharacter ? OwnerCharacter->GetCharacterMovement() : nullptr;

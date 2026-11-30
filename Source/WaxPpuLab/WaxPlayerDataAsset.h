@@ -99,6 +99,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0", ClampMax = "89.0"))
 	float ViewPitchMax = 80.0f;
 
+	/** 지상 기본 이동 속도 (cm/s). 공격 중 이동 배율의 기준값 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float MaxWalkSpeed = 600.0f;
+
+	/** 점프 시 위쪽 초기 속도 (cm/s). 높이면 점프 높이가 올라감 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float JumpZVelocity = 420.0f;
+
+	/** 플레이어 중력 배율. 높이면 점프 후 빨리 떨어짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.1"))
+	float GravityScale = 1.0f;
+
+	/** 지상 이동 가속도 (cm/s²). 높이면 최고 속도에 빨리 도달 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float MaxAcceleration = 2048.0f;
+
+	/** 지상에서 입력을 놓았을 때 감속 (cm/s²). 높이면 즉시 멈춤 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float BrakingDecelerationWalking = 2048.0f;
+
+	/** 지상 마찰 계수. 높이면 방향 전환이 빠릿하고, 낮추면 미끄러짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float GroundFriction = 8.0f;
+
 	/** 공중에서 방향 조작이 먹는 정도 (0~1). 높이면 점프 중 방향 전환이 쉬움 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float AirControl = 0.5f;

@@ -122,6 +122,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "WaxCombat")
 	bool IsJumpAllowed() const;
 
+	/** 이동 제한 배율의 기준이 되는 기본 지상 이동 속도를 갱신 */
+	void SetBaseMaxWalkSpeed(float InSpeed);
+
 	/** 판정에 쓰는 공격 방향 (몸 Yaw + 상반신 Pitch) */
 	FVector GetAttackAimDirection() const;
 

@@ -643,7 +643,7 @@ void UWaxButterLocomotionComponent::TickTumbleCharge(float DeltaTime)
 	}
 	const float ActualForward = FVector::DotProduct(OwnerMonster->GetActorLocation() - BeforeLoc, ChargeDir);
 
-	if (DeltaForward > 2.0f && ActualForward < DeltaForward * 0.45f)
+	if (DeltaForward > 2.0f && ActualForward < DeltaForward * BS.BlockedForwardRatioThreshold)
 	{
 		EnterState(EWaxButterLocoState::StandUp);
 		return;
