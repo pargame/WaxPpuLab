@@ -47,7 +47,7 @@ Unreal Engine 5.9 (macOS Apple Silicon) Chaos Destruction + 물리 기반 ASMR �
 
 ### 2. 몬스터 계층 (`AWaxMonsterBase`)
 - **평탄 1단계 상속**: `AWaxMonsterBase`(`ACharacter`) → 직계 블루프린트 자식(`BP_WaxBall_Basic`, `BP_WaxButter`)만 사용합니다.
-- **피격**: `IWaxHittable` 구현체. `ReceiveWaxHit` 하나에서 눈 → 껍질 → 넉백 순서로 처리하고, 넉백은 `KnockbackDelayFrames`만큼 늦춰 깨진 껍질이 몸에 다시 고정된 뒤 밀리게 합니다.
+- **피격**: `IWaxHittable` 구현체. `ReceiveWaxHit` 하나에서 눈 → 껍질 → 넉백 순서로 처리합니다. 캡슐 겹침만으로는 피격이 아니며, 몸에 붙은 조각 중 중심이 타격 반경 안에 든 것이 있어야(`HasAttachedLeafCenterInRadius`) 감속·넉백을 줍니다. 넉백은 `KnockbackDelayFrames`만큼 늦춰 깨진 껍질이 몸에 다시 고정된 뒤 밀리게 합니다.
 - **공통 컴포넌트**:
   - `BodyPivot`: 껍질·코어·눈알이 함께 부착되는 중심 피벗.
   - `ShellCollection` / `EyeLeftGC` / `EyeRightGC` (`UGeometryCollectionComponent`): Chaos 파괴 부위. 생성 기본값은 한 곳(`CreateBreakableCollection`)에서 공유합니다.

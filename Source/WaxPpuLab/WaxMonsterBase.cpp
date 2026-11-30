@@ -282,17 +282,30 @@ bool AWaxMonsterBase::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 			*GetName(), FVector::Dist(Payload.Center, GetActorLocation()), Payload.Radius, Payload.Strain, Payload.KnockbackHorizontal, Payload.KnockbackVertical);
 	}
 
+	// 캡슐 겹침만으로는 피격이 아님. 타격 전에 몸에 붙은 조각 중심이 타격 반경 안에 있어야 피격 반응(감속·넉백)을 줌
+	bool bPieceHit = false;
 	for (UWaxBreakablePartComponent* EyePart : { EyeLeftPart.Get(), EyeRightPart.Get() })
 	{
 		if (EyePart)
 		{
+			bPieceHit |= EyePart->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius);
 			IWaxHittable::Execute_ReceiveWaxHit(EyePart, Payload);
 		}
 	}
 
 	if (WaxDestructible && !WaxDestructible->HasCollapsed())
 	{
+		bPieceHit |= WaxDestructible->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius);
 		IWaxHittable::Execute_ReceiveWaxHit(WaxDestructible, Payload);
+	}
+
+	if (bShowDebugStatus)
+	{
+		UE_LOG(LogWaxMonster, Log, TEXT("WaxMonster PieceHit actor=%s hit=%d"), *GetName(), bPieceHit ? 1 : 0);
+	}
+	if (!bPieceHit)
+	{
+		return false;
 	}
 
 	StartHitSlowdown();

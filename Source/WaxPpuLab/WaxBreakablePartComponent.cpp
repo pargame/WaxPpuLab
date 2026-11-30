@@ -697,6 +697,48 @@ bool UWaxBreakablePartComponent::ComputeAttachedLowestZ(float& OutLowestZ)
 	return bAny;
 }
 
+bool UWaxBreakablePartComponent::HasAttachedLeafCenterInRadius(const FVector& WorldPoint, float Radius)
+{
+	if (!Collection || !Collection->IsVisible() || bDetached || bReleased || Radius <= 0.0f || !Collection->GetRestCollection())
+	{
+		return false;
+	}
+
+	const TSharedPtr<const FGeometryCollection, ESPMode::ThreadSafe> GeomCol = Collection->GetRestCollection()->GetGeometryCollection();
+	if (!GeomCol.IsValid() || RestComponentSpace.Num() != GeomCol->NumElements(FGeometryCollection::TransformGroup))
+	{
+		return false;
+	}
+
+	// 동적 상태가 아직 없으면(물리 상태 생성 전) 부착 검사 없이 기준 자세로만 판정
+	FGeometryDynamicCollection* Dyn = Collection->GetDynamicCollection();
+	const bool bCheckAttached = Dyn && Dyn->GetNumTransforms() == RestComponentSpace.Num();
+	TOptional<FGeometryCollectionDynamicStateFacade> DynamicState;
+	if (bCheckAttached)
+	{
+		DynamicState.Emplace(*Dyn);
+	}
+	const bool bUseDynamicState = DynamicState.IsSet() && DynamicState->IsValid();
+
+	const TManagedArray<int32>& TransformToGeometry = GeomCol->TransformToGeometryIndex;
+	const TManagedArray<FBox>& LocalBoxes = GeomCol->BoundingBox;
+	const FTransform ComponentToWorld = Collection->GetComponentTransform();
+	const float RadiusSq = FMath::Square(Radius);
+	for (const int32 Leaf : LeafNodeIndices)
+	{
+		if (!RestComponentSpace.IsValidIndex(Leaf) || !TransformToGeometry.IsValidIndex(Leaf) || !LocalBoxes.IsValidIndex(TransformToGeometry[Leaf]))
+		{
+			continue;
+		}
+		const FVector LeafCenter = (FTransform(RestComponentSpace[Leaf]) * ComponentToWorld).TransformPosition(LocalBoxes[TransformToGeometry[Leaf]].GetCenter());
+		if (FVector::DistSquared(LeafCenter, WorldPoint) <= RadiusSq && (!bUseDynamicState || IsLeafAttached(*DynamicState, *Dyn, Leaf)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool UWaxBreakablePartComponent::IsLeafAttached(const FGeometryCollectionDynamicStateFacade& DynamicState, const FGeometryDynamicCollection& Dyn, int32 Leaf) const
 {
 	// 엔진 동적 상태로 부착 판정: 잎에서 현재 부모를 따라 올라가 처음 만나는 활성 노드(또는 내부 클러스터)가 Kinematic이면 부착.

@@ -79,6 +79,9 @@ public:
 	/** 반경 안에 몸에 붙어 있는 조각 수. 아직 안 깨졌으면 INDEX_NONE(검사 불필요), 떼어 냄·붕괴 뒤면 0 */
 	int32 CountAttachedLeavesNear(const FVector& WorldPoint, float Radius);
 
+	/** 몸에 붙어 있는 조각 중 중심이 반경 안에 든 것이 하나라도 있으면 true. 실제 피격 판정(넉백 등 피격 반응의 선제조건)에 씀 */
+	bool HasAttachedLeafCenterInRadius(const FVector& WorldPoint, float Radius);
+
 	bool IsReleased() const { return bReleased; }
 
 	/** 마지막 깨짐 이벤트 시각 (초). 깨진 적 없으면 음수 */
