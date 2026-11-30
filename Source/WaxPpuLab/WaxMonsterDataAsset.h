@@ -391,6 +391,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	TObjectPtr<UPhysicalMaterial> CorePhysicalMaterial = nullptr;
 
+	/** 깨지는 코어의 Geometry Collection. 비우면 통짜 메시로 남고 내구가 다하면 그냥 사라짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break")
+	TObjectPtr<UGeometryCollection> CoreCollectionAsset = nullptr;
+
+	/** 코어 단단함. 코어를 완전히 조각내는 데 필요한 누적 공격 Strain (펀치 1타 = 320000). 키우면 더 많이 때려야 깨짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break", meta = (ClampMin = "1.0"))
+	float CoreHardness = 960000.0f;
+
+	/** 조각난 코어 파편의 물리·수명 설정. 흡수 전까지 남아야 하므로 FragmentLifeSecRange를 길게 둠 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break")
+	FWaxBreakablePartSettings CorePart;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	FVector CoreRelativeScale = FVector(1.05f, 1.05f, 1.05f);
 

@@ -1,10 +1,14 @@
 #include "WaxMonsterCore.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/World.h"
+#include "GeometryCollection/GeometryCollectionComponent.h"
+#include "GeometryCollection/GeometryCollectionObject.h"
 #include "Kismet/GameplayStatics.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Sound/SoundBase.h"
+#include "WaxBreakablePartComponent.h"
 #include "WaxMonsterBase.h"
 #include "WaxMonsterDataAsset.h"
 
@@ -32,6 +36,26 @@ AWaxMonsterCore::AWaxMonsterCore()
 	RevivePreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RevivePreviewMesh->SetReceivesDecals(false);
 	RevivePreviewMesh->SetVisibility(false);
+
+	// 파편 GC 기본 설정은 몬스터 파괴 부위와 같음 (ObjectType Dynamic, 온전한 동안 Kinematic 고정은 CorePart가 담당)
+	CoreGC = CreateDefaultSubobject<UGeometryCollectionComponent>(TEXT("CoreGC"));
+	CoreGC->SetupAttachment(RootComponent);
+	CoreGC->ObjectType = EObjectStateTypeEnum::Chaos_Object_Dynamic;
+	CoreGC->bForceUpdateActiveTransforms = true;
+	CoreGC->SetEnableDamageFromCollision(false);
+	CoreGC->bNotifyCollisions = true;
+	CoreGC->SetNotifyRigidBodyCollision(true);
+	CoreGC->SetNotifyBreaks(true);
+	CoreGC->SetCollisionProfileName(TEXT("PhysicsActor"));
+	CoreGC->SetCollisionObjectType(ECC_PhysicsBody);
+	CoreGC->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	CoreGC->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	CoreGC->bAllowRemovalOnSleep = false;
+	CoreGC->bAllowRemovalOnBreak = true;
+	CoreGC->SetReceivesDecals(false);
+	CoreGC->SetVisibility(false);
+
+	CorePart = CreateDefaultSubobject<UWaxBreakablePartComponent>(TEXT("CorePart"));
 }
 
 void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass, UWaxMonsterDataAsset* InDataAsset, float InCapsuleHalfHeight)
@@ -69,6 +93,27 @@ void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass
 			RevivePreviewMesh->SetMaterial(0, MonsterData->RevivePreviewMaterial);
 		}
 		ReviveTargetScale = MonsterData->RevivePreviewScale;
+	}
+
+	// 온전한 동안 물리·충돌·바운스 소리는 CoreMesh가 맡고, 겉모습은 거기에 Kinematic으로 붙은 파편 GC가 보여 줌
+	Integrity = 1.0f;
+	bHasBreakableCollection = MonsterData && MonsterData->CoreCollectionAsset;
+	if (bHasBreakableCollection)
+	{
+		if (MonsterData->CoreMaterial)
+		{
+			CoreGC->SetMaterial(0, MonsterData->CoreMaterial);
+			CoreGC->SetMaterial(1, MonsterData->CoreMaterial);
+		}
+		CoreGC->SetVisibility(true);
+		CorePart->InitializePart(CoreGC, MonsterData->CoreCollectionAsset, &MonsterData->CorePart, MonsterData);
+		CoreMesh->SetVisibility(false);
+	}
+	else
+	{
+		CoreGC->SetVisibility(false);
+		CoreGC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CorePart->InitializePart(nullptr, nullptr, nullptr, nullptr);
 	}
 
 	CoreMesh->OnComponentHit.RemoveDynamic(this, &AWaxMonsterCore::HandleCoreHit);
@@ -124,6 +169,12 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 	}
 
 	StateElapsed += DeltaTime;
+	DrawDebugStatus();
+
+	if (CoreState == EWaxCoreState::Shattered)
+	{
+		return;
+	}
 
 	if (CoreState == EWaxCoreState::Falling)
 	{
@@ -159,6 +210,66 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 			FinishReviving();
 		}
 	}
+}
+
+bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload)
+{
+	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Reviving || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f)
+	{
+		return false;
+	}
+
+	// 몸과 같은 피격 기준: 조각 중심이 타격 반경 안. 파편 GC가 없으면 통짜 메시 중심으로 판정
+	const bool bPieceHit = bHasBreakableCollection
+		? CorePart->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius)
+		: FVector::DistSquared(CoreMesh->Bounds.Origin, Payload.Center) <= FMath::Square(Payload.Radius);
+	if (!bPieceHit)
+	{
+		return false;
+	}
+
+	Integrity = FMath::Max(0.0f, Integrity - Payload.Strain / FMath::Max(1.0f, CoreData().CoreHardness));
+	if (Integrity <= 0.0f)
+	{
+		Shatter();
+	}
+	return true;
+}
+
+void AWaxMonsterCore::Shatter()
+{
+	if (!bHasBreakableCollection)
+	{
+		KillCore();
+		return;
+	}
+
+	CoreState = EWaxCoreState::Shattered;
+	StateElapsed = 0.0f;
+
+	// 물리 대리 메시를 끄고 GC를 떼어 Dynamic으로 풀어 준 뒤 한 번에 산산조각 냄 (원형 → 완전 조각, 부분 파괴 없음)
+	CoreMesh->SetSimulatePhysics(false);
+	CoreMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CoreGC->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	CorePart->ReleaseAll(0.0f);
+	CorePart->ShatterWhole();
+
+	OnCorePermanentlyKilled.Broadcast(this);
+}
+
+void AWaxMonsterCore::DrawDebugStatus() const
+{
+#if !UE_BUILD_SHIPPING
+	if (!bShowDebugStatus || !GetWorld())
+	{
+		return;
+	}
+	static const TCHAR* StateNames[] = { TEXT("Falling"), TEXT("Dormant"), TEXT("Reviving"), TEXT("Shattered"), TEXT("Dead") };
+	const uint8 StateIndex = static_cast<uint8>(CoreState);
+	const FVector Origin = (bHasBreakableCollection && CoreGC ? CoreGC->Bounds.Origin : CoreMesh->Bounds.Origin);
+	const FString Text = FString::Printf(TEXT("%s  I %.0f%%"), StateIndex < UE_ARRAY_COUNT(StateNames) ? StateNames[StateIndex] : TEXT("?"), Integrity * 100.0f);
+	DrawDebugString(GetWorld(), Origin + FVector(0.0f, 0.0f, 80.0f), Text, nullptr, FColor::Cyan, 0.0f, true, 1.2f);
+#endif
 }
 
 void AWaxMonsterCore::BeginReviving()

@@ -459,6 +459,7 @@ void AWaxMonsterBase::HandleWaxCollapsed(AActor* CollapsedActor)
 		SpawnedCore = GetWorld()->SpawnActor<AWaxMonsterCore>(AWaxMonsterCore::StaticClass(), CoreXform, SpawnParams);
 		if (SpawnedCore)
 		{
+			SpawnedCore->bShowDebugStatus = bShowDebugStatus;
 			SpawnedCore->InitializeCore(GetClass(), MonsterData, CapsuleHalfH);
 		}
 	}

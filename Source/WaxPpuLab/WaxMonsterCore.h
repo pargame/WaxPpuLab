@@ -2,10 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WaxHittable.h"
 #include "WaxMonsterCore.generated.h"
 
 class AWaxMonsterBase;
+class UGeometryCollectionComponent;
 class UStaticMeshComponent;
+class UWaxBreakablePartComponent;
 class UWaxMonsterDataAsset;
 
 UENUM(BlueprintType)
@@ -14,13 +17,15 @@ enum class EWaxCoreState : uint8
 	Falling,
 	Dormant,
 	Reviving,
+	/** 내구가 다해 조각남. 부활 불가 */
+	Shattered,
 	Dead
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWaxCorePermanentlyKilled, AWaxMonsterCore*, KilledCore);
 
 UCLASS()
-class WAXPPULAB_API AWaxMonsterCore : public AActor
+class WAXPPULAB_API AWaxMonsterCore : public AActor, public IWaxHittable
 {
 	GENERATED_BODY()
 
@@ -39,11 +44,28 @@ public:
 	UFUNCTION(BlueprintPure, Category = "WaxCore")
 	EWaxCoreState GetCoreState() const { return CoreState; }
 
+	/** 코어 내구 (1 온전 → 0 조각남) */
+	UFUNCTION(BlueprintPure, Category = "WaxCore")
+	float GetIntegrity() const { return Integrity; }
+
+	virtual bool ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload) override;
+
+	/** 코어 위에 상태·게이지 디버그 텍스트 표시 (몬스터의 bShowDebugStatus를 물려받음) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WaxCore|Debug")
+	bool bShowDebugStatus = false;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
 	TObjectPtr<UStaticMeshComponent> CoreMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
 	TObjectPtr<UStaticMeshComponent> RevivePreviewMesh;
+
+	/** 깨지는 코어 겉모습. 온전한 동안은 CoreMesh(물리·충돌 담당, 숨김)에 Kinematic으로 붙어 따라감 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
+	TObjectPtr<UGeometryCollectionComponent> CoreGC;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
+	TObjectPtr<UWaxBreakablePartComponent> CorePart;
 
 	UPROPERTY(BlueprintAssignable, Category = "WaxCore|Events")
 	FOnWaxCorePermanentlyKilled OnCorePermanentlyKilled;
@@ -60,6 +82,8 @@ private:
 	UFUNCTION()
 	void HandleCoreHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
+	void Shatter();
+	void DrawDebugStatus() const;
 	void BeginReviving();
 	void FinishReviving();
 
@@ -74,5 +98,7 @@ private:
 	FVector ReviveSpawnLocation = FVector::ZeroVector;
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
+	float Integrity = 1.0f;
+	bool bHasBreakableCollection = false;
 	double NextAllowedBounceSoundTime = 0.0;
 };
