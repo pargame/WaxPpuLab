@@ -459,6 +459,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
 	float CoreAbsorbRadius = 250.0f;
 
+	/** 떠오르기 감속 곡선 지수. 키우면 처음에 빨리 솟고 끝에서 천천히 멈춤 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "1.0"))
+	float CoreOrbRiseEaseExp = 2.0f;
+
 	/** 다 떠오른 뒤 흡수를 시작하기 전 잠깐 머무는 시간 (초). 흡수는 이 연출이 끝난 뒤에만 시작 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
 	float CoreOrbHoldSec = 0.2f;
@@ -466,6 +470,14 @@ public:
 	/** 구체가 플레이어에게 날아가는 시간 (초). 줄이면 빨리 빨려 들어감 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.05"))
 	float CoreAbsorbFlySec = 0.45f;
+
+	/** 날아가기 가속 곡선 지수. 키우면 천천히 출발해 끝에서 확 빨려 들어감 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "1.0"))
+	float CoreAbsorbEaseExp = 2.0f;
+
+	/** 플레이어에게 닿기 직전 구체 크기 비율 (처음 대비). 낮추면 더 작아지며 빨려 들어감 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float CoreAbsorbEndScale = 0.4f;
 
 	/** 구체마다 출발을 늦추는 최대 무작위 시간 (초). 0이면 동시에 출발 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
@@ -482,6 +494,10 @@ public:
 	/** 구체 흡수 소리 볼륨 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
 	float CoreOrbAbsorbSoundVolume = 0.4f;
+
+	/** 구체 흡수 소리 피치 배율 범위 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb")
+	FVector2D CoreOrbAbsorbSoundPitchRange = FVector2D(0.95f, 1.15f);
 
 	/** 조각난 코어 파편의 물리·수명 설정. FragmentLifeSecRange.X가 지나면 조각이 줄어들며 그 자리에 경험치 구체가 생김 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break")
@@ -524,6 +540,10 @@ public:
 	/** 맞아서 게이지가 떨어졌을 때 몸 크기가 따라 줄어드는 속도 (보간 속도, 1/s). 키우면 빨리 줄어듦 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.1"))
 	float ReviveVisualShrinkSpeed = 6.0f;
+
+	/** 부활 중 코어가 바닥에서 몸속 자리로 떠오르는 곡선 지수 (가속·감속). 키우면 시작과 끝이 더 느긋함 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "1.0"))
+	float ReviveCoreRiseEaseExp = 2.0f;
 
 	/** 부풀어 나오는 왁스 표면의 울렁임 크기 (cm). 다 찰수록 줄어 0이 됨. 0이면 울렁임 없음 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))

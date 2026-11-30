@@ -393,7 +393,7 @@ void AWaxMonsterCore::UpdateOrbs()
 {
 	const UWaxMonsterDataAsset& D = CoreData();
 	const float Rise = FMath::Clamp(StateElapsed / D.CoreOrbRiseSec, 0.0f, 1.0f);
-	const float EasedRise = FMath::InterpEaseOut(0.0f, 1.0f, Rise, 2.0f);
+	const float EasedRise = FMath::InterpEaseOut(0.0f, 1.0f, Rise, D.CoreOrbRiseEaseExp);
 	const float Scale = GetOrbScale() * EasedRise;
 	const double Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	for (int32 i = 0; i < Orbs.Num(); ++i)
@@ -462,19 +462,19 @@ void AWaxMonsterCore::UpdateAbsorb()
 			continue;
 		}
 		const float Alpha = FMath::Clamp((StateElapsed - Orb.FlyDelay) / D.CoreAbsorbFlySec, 0.0f, 1.0f);
-		Orb.Current = FMath::Lerp(Orb.FlyFrom, Target, FMath::InterpEaseIn(0.0f, 1.0f, Alpha, 2.0f));
+		Orb.Current = FMath::Lerp(Orb.FlyFrom, Target, FMath::InterpEaseIn(0.0f, 1.0f, Alpha, D.CoreAbsorbEaseExp));
 		if (Alpha >= 1.0f)
 		{
 			Orb.bAbsorbed = true;
 			OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Target, FVector(KINDA_SMALL_NUMBER)), true, false, true);
 			if (D.CoreOrbAbsorbSound)
 			{
-				UGameplayStatics::PlaySoundAtLocation(this, D.CoreOrbAbsorbSound, Target, D.CoreOrbAbsorbSoundVolume, FMath::FRandRange(0.95f, 1.15f));
+				UGameplayStatics::PlaySoundAtLocation(this, D.CoreOrbAbsorbSound, Target, D.CoreOrbAbsorbSoundVolume, FMath::FRandRange(D.CoreOrbAbsorbSoundPitchRange.X, D.CoreOrbAbsorbSoundPitchRange.Y));
 			}
 			continue;
 		}
 		bAllDone = false;
-		OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Orb.Current, FVector(BaseScale * (1.0f - 0.6f * Alpha))), true, false, true);
+		OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Orb.Current, FVector(BaseScale * FMath::Lerp(1.0f, D.CoreAbsorbEndScale, Alpha))), true, false, true);
 	}
 	OrbInstances->MarkRenderStateDirty();
 	if (bAllDone)
@@ -568,7 +568,7 @@ void AWaxMonsterCore::UpdateFill(float DeltaTime)
 	const UWaxMonsterDataAsset& D = CoreData();
 	const float Target = GetFillAlpha();
 	VisualFillAlpha = Target >= VisualFillAlpha || DeltaTime <= 0.0f ? Target : FMath::FInterpTo(VisualFillAlpha, Target, DeltaTime, D.ReviveVisualShrinkSpeed);
-	const FVector CoreLoc = FMath::Lerp(FillStartCoreLocation, FillTargetCoreLocation, FMath::InterpEaseInOut(0.0f, 1.0f, VisualFillAlpha, 2.0f));
+	const FVector CoreLoc = FMath::Lerp(FillStartCoreLocation, FillTargetCoreLocation, FMath::InterpEaseInOut(0.0f, 1.0f, VisualFillAlpha, D.ReviveCoreRiseEaseExp));
 	CoreMesh->SetWorldLocation(CoreLoc);
 	FillingMonster->SetReviveFill(CoreLoc, VisualFillAlpha, D.ReviveWobbleAmplitude * (1.0f - VisualFillAlpha));
 }
