@@ -124,6 +124,14 @@ public:
 
 	UWaxCombatComponent* GetCombatComponent() const { return CombatComponent; }
 
+	/** 흡수한 코어 경험치 누계 */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="WaxDemo|Exp")
+	int32 CoreExp = 0;
+
+	/** 코어 경험치 구체 흡수 시 호출 */
+	UFUNCTION(BlueprintCallable, Category="WaxDemo|Exp")
+	void AddCoreExp(int32 Amount);
+
 	virtual int32 SelectAttackMontage_Implementation(EWaxAttackSlot Slot, const FWaxAttackSpec& Spec, int32 ComboIndex) override;
 	virtual bool CanExecuteAttack_Implementation(EWaxAttackSlot Slot) override;
 	virtual FWaxRotationProfile ResolveRotationProfile_Implementation(EWaxAttackSlot Slot, EWaxAttackPhase Phase, const FWaxRotationProfile& DefaultProfile) override;

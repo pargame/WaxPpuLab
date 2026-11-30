@@ -82,6 +82,9 @@ public:
 	/** 몸에 붙어 있는 조각 중 중심이 반경 안에 든 것이 하나라도 있으면 true. 실제 피격 판정(넉백 등 피격 반응의 선제조건)에 씀 */
 	bool HasAttachedLeafCenterInRadius(const FVector& WorldPoint, float Radius);
 
+	/** 깨져 나온 조각들의 현재 월드 중심 (물리 결과 기준) */
+	void GetBrokenLeafWorldCenters(TArray<FVector>& OutCenters);
+
 	bool IsReleased() const { return bReleased; }
 
 	/** 마지막 깨짐 이벤트 시각 (초). 깨진 적 없으면 음수 */

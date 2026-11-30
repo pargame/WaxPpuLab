@@ -7,6 +7,7 @@
 
 class AWaxMonsterBase;
 class UGeometryCollectionComponent;
+class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UWaxBreakablePartComponent;
 class UWaxMonsterDataAsset;
@@ -21,10 +22,27 @@ enum class EWaxCoreState : uint8
 	Filling,
 	/** 내구가 다해 조각남. 부활 불가 */
 	Shattered,
+	/** 조각이 경험치 구체로 바뀌어 떠 있음. 플레이어가 가까이 오면 흡수 */
+	Orbs,
+	/** 구체가 플레이어에게 날아가는 중 */
+	Absorbing,
 	Dead
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWaxCorePermanentlyKilled, AWaxMonsterCore*, KilledCore);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnWaxCoreAbsorbed, AWaxMonsterCore*, AbsorbedCore, int32, ExpValue);
+
+/** 떠 있는 경험치 구체 하나 */
+struct FWaxCoreOrb
+{
+	FVector Start = FVector::ZeroVector;
+	FVector Hover = FVector::ZeroVector;
+	FVector Current = FVector::ZeroVector;
+	FVector FlyFrom = FVector::ZeroVector;
+	float Phase = 0.0f;
+	float FlyDelay = 0.0f;
+	bool bAbsorbed = false;
+};
 
 UCLASS()
 class WAXPPULAB_API AWaxMonsterCore : public AActor, public IWaxHittable
@@ -74,6 +92,14 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "WaxCore|Events")
 	FOnWaxCorePermanentlyKilled OnCorePermanentlyKilled;
 
+	/** 경험치 구체 전부가 플레이어에게 흡수됐을 때 */
+	UPROPERTY(BlueprintAssignable, Category = "WaxCore|Events")
+	FOnWaxCoreAbsorbed OnCoreAbsorbed;
+
+	/** 경험치 구체 표시 (월드 좌표 인스턴스) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
+	TObjectPtr<UInstancedStaticMeshComponent> OrbInstances;
+
 protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "WaxCore|Events")
 	void BP_OnCoreReviveStarted();
@@ -87,6 +113,12 @@ private:
 	void HandleCoreHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
 	void Shatter();
+	void SpawnOrbs();
+	void UpdateOrbs();
+	void BeginAbsorb();
+	void UpdateAbsorb();
+	void FinishAbsorb();
+	float GetOrbScale() const;
 	void StartHitShake(const FVector& Direction);
 	void UpdateHitShake(float DeltaTime);
 	void DrawDebugStatus() const;
@@ -116,6 +148,9 @@ private:
 	float ReviveGauge = 0.0f;
 	float ReviveRegenPauseRemaining = 0.0f;
 	float SpawnInvulnerableRemaining = 0.0f;
+	TArray<FWaxCoreOrb> Orbs;
+	FVector AbsorbCenter = FVector::ZeroVector;
+	TWeakObjectPtr<APawn> AbsorbTarget;
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
 	float Integrity = 1.0f;

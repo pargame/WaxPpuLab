@@ -542,3 +542,9 @@ void AWaxPpuLabCharacter::TryStartCommandLineCapture()
 		WaxAttackCapture(SlotName, bQuit ? 1 : 0);
 	}), 1.5f, false);
 }
+
+void AWaxPpuLabCharacter::AddCoreExp(int32 Amount)
+{
+	CoreExp += FMath::Max(0, Amount);
+	UE_LOG(LogWaxPpuLab, Log, TEXT("CoreExp +%d = %d"), Amount, CoreExp);
+}

@@ -427,7 +427,59 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|HitReaction")
 	FVector2D CoreHitSoundPitchRange = FVector2D(0.9f, 1.1f);
 
-	/** 조각난 코어 파편의 물리·수명 설정. 흡수 전까지 남아야 하므로 FragmentLifeSecRange를 길게 둠 */
+	/** 경험치 구체 메시 (조각마다 하나씩 생김) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb")
+	TObjectPtr<UStaticMesh> CoreOrbMesh = nullptr;
+
+	/** 경험치 구체 머티리얼 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb")
+	TObjectPtr<UMaterialInterface> CoreOrbMaterial = nullptr;
+
+	/** 경험치 구체 반지름 (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.1"))
+	float CoreOrbRadius = 5.0f;
+
+	/** 구체가 떠 있는 높이 (cm, 바닥 기준) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreOrbHoverHeight = 30.0f;
+
+	/** 조각 자리에서 떠 있는 높이까지 올라가는 시간 (초) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.01"))
+	float CoreOrbRiseSec = 0.5f;
+
+	/** 출렁임 크기 (cm, 위아래) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreOrbBobAmplitude = 5.0f;
+
+	/** 출렁임 속도 (rad/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreOrbBobSpeed = 3.0f;
+
+	/** 플레이어가 이 거리(cm, 코어가 깨진 지점 기준) 안에 들어오면 구체 전부를 흡수 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreAbsorbRadius = 250.0f;
+
+	/** 구체가 플레이어에게 날아가는 시간 (초). 줄이면 빨리 빨려 들어감 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.05"))
+	float CoreAbsorbFlySec = 0.45f;
+
+	/** 구체마다 출발을 늦추는 최대 무작위 시간 (초). 0이면 동시에 출발 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreAbsorbStaggerSec = 0.15f;
+
+	/** 코어 하나를 다 흡수했을 때 주는 경험치 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0"))
+	int32 CoreExpValue = 10;
+
+	/** 구체가 플레이어에게 닿을 때 소리 (구체마다). 비우면 무음 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb")
+	TObjectPtr<USoundBase> CoreOrbAbsorbSound = nullptr;
+
+	/** 구체 흡수 소리 볼륨 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Orb", meta = (ClampMin = "0.0"))
+	float CoreOrbAbsorbSoundVolume = 0.4f;
+
+	/** 조각난 코어 파편의 물리·수명 설정. FragmentLifeSecRange.X가 지나면 조각이 줄어들며 그 자리에 경험치 구체가 생김 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Break")
 	FWaxBreakablePartSettings CorePart;
 

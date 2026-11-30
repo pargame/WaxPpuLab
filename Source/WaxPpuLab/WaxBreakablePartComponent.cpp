@@ -821,6 +821,32 @@ bool UWaxBreakablePartComponent::HasAttachedLeafCenterInRadius(const FVector& Wo
 	return false;
 }
 
+void UWaxBreakablePartComponent::GetBrokenLeafWorldCenters(TArray<FVector>& OutCenters)
+{
+	OutCenters.Reset();
+	if (!Collection || !Collection->GetRestCollection())
+	{
+		return;
+	}
+	const TSharedPtr<const FGeometryCollection, ESPMode::ThreadSafe> GeomCol = Collection->GetRestCollection()->GetGeometryCollection();
+	if (!GeomCol.IsValid())
+	{
+		return;
+	}
+	const TArray<FTransform3f>& Current = Collection->GetComponentSpaceTransforms3f();
+	const TManagedArray<int32>& TransformToGeometry = GeomCol->TransformToGeometryIndex;
+	const TManagedArray<FBox>& LocalBoxes = GeomCol->BoundingBox;
+	const FTransform ComponentToWorld = Collection->GetComponentTransform();
+	for (const int32 Leaf : BrokenLeafIndices)
+	{
+		if (!Current.IsValidIndex(Leaf) || !TransformToGeometry.IsValidIndex(Leaf) || !LocalBoxes.IsValidIndex(TransformToGeometry[Leaf]))
+		{
+			continue;
+		}
+		OutCenters.Add((FTransform(Current[Leaf]) * ComponentToWorld).TransformPosition(LocalBoxes[TransformToGeometry[Leaf]].GetCenter()));
+	}
+}
+
 bool UWaxBreakablePartComponent::IsLeafAttached(const FGeometryCollectionDynamicStateFacade& DynamicState, const FGeometryDynamicCollection& Dyn, int32 Leaf) const
 {
 	// 엔진 동적 상태로 부착 판정: 잎에서 현재 부모를 따라 올라가 처음 만나는 활성 노드(또는 내부 클러스터)가 Kinematic이면 부착.

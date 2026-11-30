@@ -1,7 +1,9 @@
 #include "WaxMonsterCore.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GeometryCollection/GeometryCollectionComponent.h"
 #include "GeometryCollection/GeometryCollectionObject.h"
@@ -11,6 +13,7 @@
 #include "WaxBreakablePartComponent.h"
 #include "WaxMonsterBase.h"
 #include "WaxMonsterDataAsset.h"
+#include "WaxPpuLabCharacter.h"
 
 AWaxMonsterCore::AWaxMonsterCore()
 {
@@ -47,6 +50,16 @@ AWaxMonsterCore::AWaxMonsterCore()
 	CoreGC->SetVisibility(false);
 
 	CorePart = CreateDefaultSubobject<UWaxBreakablePartComponent>(TEXT("CorePart"));
+
+	// 인스턴스 좌표를 월드 기준으로 쓰도록 컴포넌트를 월드 원점에 고정
+	OrbInstances = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("OrbInstances"));
+	OrbInstances->SetupAttachment(RootComponent);
+	OrbInstances->SetUsingAbsoluteLocation(true);
+	OrbInstances->SetUsingAbsoluteRotation(true);
+	OrbInstances->SetUsingAbsoluteScale(true);
+	OrbInstances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	OrbInstances->SetCastShadow(false);
+	OrbInstances->SetReceivesDecals(false);
 }
 
 void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass, UWaxMonsterDataAsset* InDataAsset, float InCapsuleHalfHeight)
@@ -160,6 +173,20 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 
 	if (CoreState == EWaxCoreState::Shattered)
 	{
+		if (StateElapsed >= CoreData().CorePart.FragmentLifeSecRange.X)
+		{
+			SpawnOrbs();
+		}
+		return;
+	}
+	if (CoreState == EWaxCoreState::Orbs)
+	{
+		UpdateOrbs();
+		return;
+	}
+	if (CoreState == EWaxCoreState::Absorbing)
+	{
+		UpdateAbsorb();
 		return;
 	}
 
@@ -203,7 +230,7 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 
 bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload)
 {
-	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f || SpawnInvulnerableRemaining > 0.0f)
+	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Orbs || CoreState == EWaxCoreState::Absorbing || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f || SpawnInvulnerableRemaining > 0.0f)
 	{
 		return false;
 	}
@@ -260,6 +287,7 @@ void AWaxMonsterCore::Shatter()
 
 	CoreState = EWaxCoreState::Shattered;
 	StateElapsed = 0.0f;
+	AbsorbCenter = CoreGC->Bounds.Origin;
 
 	// 물리 대리 메시를 끄고 GC를 떼어 Dynamic으로 풀어 준 뒤 한 번에 산산조각 냄 (원형 → 완전 조각, 부분 파괴 없음)
 	CoreMesh->SetSimulatePhysics(false);
@@ -304,12 +332,152 @@ void AWaxMonsterCore::DrawDebugStatus() const
 	{
 		return;
 	}
-	static const TCHAR* StateNames[] = { TEXT("Falling"), TEXT("Dormant"), TEXT("Filling"), TEXT("Shattered"), TEXT("Dead") };
+	static const TCHAR* StateNames[] = { TEXT("Falling"), TEXT("Dormant"), TEXT("Filling"), TEXT("Shattered"), TEXT("Orbs"), TEXT("Absorbing"), TEXT("Dead") };
 	const uint8 StateIndex = static_cast<uint8>(CoreState);
 	const FVector Origin = (bHasBreakableCollection && CoreGC ? CoreGC->Bounds.Origin : CoreMesh->Bounds.Origin);
 	const FString Text = FString::Printf(TEXT("%s  R %.0f%%  I %.0f%%"), StateIndex < UE_ARRAY_COUNT(StateNames) ? StateNames[StateIndex] : TEXT("?"), ReviveGauge * 100.0f, Integrity * 100.0f);
 	DrawDebugString(GetWorld(), Origin + FVector(0.0f, 0.0f, 80.0f), Text, nullptr, FColor::Cyan, 0.0f, true, 1.2f);
 #endif
+}
+
+float AWaxMonsterCore::GetOrbScale() const
+{
+	const UWaxMonsterDataAsset& D = CoreData();
+	const float MeshRadius = D.CoreOrbMesh ? D.CoreOrbMesh->GetBounds().SphereRadius : 0.0f;
+	return MeshRadius > KINDA_SMALL_NUMBER ? D.CoreOrbRadius / MeshRadius : 0.0f;
+}
+
+void AWaxMonsterCore::SpawnOrbs()
+{
+	// 조각이 엔진 수명 규칙으로 줄어들기 시작하는 시점에 그 자리마다 구체를 하나씩 띄움
+	const UWaxMonsterDataAsset& D = CoreData();
+	CoreState = EWaxCoreState::Orbs;
+	StateElapsed = 0.0f;
+	Orbs.Reset();
+	OrbInstances->ClearInstances();
+	if (!D.CoreOrbMesh)
+	{
+		return;
+	}
+	OrbInstances->SetStaticMesh(D.CoreOrbMesh);
+	if (D.CoreOrbMaterial)
+	{
+		OrbInstances->SetMaterial(0, D.CoreOrbMaterial);
+	}
+
+	TArray<FVector> Centers;
+	CorePart->GetBrokenLeafWorldCenters(Centers);
+	UWorld* World = GetWorld();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WaxCoreOrbFloor), false, this);
+	for (const FVector& Center : Centers)
+	{
+		FWaxCoreOrb Orb;
+		Orb.Start = Center;
+		Orb.Current = Center;
+		Orb.Phase = FMath::FRandRange(0.0f, 2.0f * PI);
+		float GroundZ = Center.Z;
+		FHitResult Hit;
+		if (World && World->LineTraceSingleByChannel(Hit, Center + FVector(0.0f, 0.0f, 50.0f), Center - FVector(0.0f, 0.0f, 300.0f), ECC_WorldStatic, Params))
+		{
+			GroundZ = Hit.ImpactPoint.Z;
+		}
+		Orb.Hover = FVector(Center.X, Center.Y, GroundZ + D.CoreOrbHoverHeight);
+		Orbs.Add(Orb);
+		OrbInstances->AddInstance(FTransform(FQuat::Identity, Center, FVector(KINDA_SMALL_NUMBER)), true);
+	}
+}
+
+void AWaxMonsterCore::UpdateOrbs()
+{
+	const UWaxMonsterDataAsset& D = CoreData();
+	const float Rise = FMath::Clamp(StateElapsed / D.CoreOrbRiseSec, 0.0f, 1.0f);
+	const float EasedRise = FMath::InterpEaseOut(0.0f, 1.0f, Rise, 2.0f);
+	const float Scale = GetOrbScale() * EasedRise;
+	const double Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	for (int32 i = 0; i < Orbs.Num(); ++i)
+	{
+		FWaxCoreOrb& Orb = Orbs[i];
+		Orb.Current = FMath::Lerp(Orb.Start, Orb.Hover, EasedRise) + FVector(0.0f, 0.0f, D.CoreOrbBobAmplitude * EasedRise * FMath::Sin(Time * D.CoreOrbBobSpeed + Orb.Phase));
+		OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Orb.Current, FVector(Scale)), true, false, true);
+	}
+	OrbInstances->MarkRenderStateDirty();
+
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Player && FVector::Dist(Player->GetActorLocation(), AbsorbCenter) <= D.CoreAbsorbRadius)
+	{
+		AbsorbTarget = Player;
+		BeginAbsorb();
+	}
+}
+
+void AWaxMonsterCore::BeginAbsorb()
+{
+	CoreState = EWaxCoreState::Absorbing;
+	StateElapsed = 0.0f;
+	const float Stagger = CoreData().CoreAbsorbStaggerSec;
+	for (FWaxCoreOrb& Orb : Orbs)
+	{
+		Orb.FlyFrom = Orb.Current;
+		Orb.FlyDelay = FMath::FRandRange(0.0f, Stagger);
+	}
+	if (Orbs.Num() == 0)
+	{
+		FinishAbsorb();
+	}
+}
+
+void AWaxMonsterCore::UpdateAbsorb()
+{
+	const UWaxMonsterDataAsset& D = CoreData();
+	APawn* Player = AbsorbTarget.Get();
+	if (!Player)
+	{
+		FinishAbsorb();
+		return;
+	}
+	// 매 프레임 플레이어 위치를 다시 잡아 움직여도 따라감. 끝으로 갈수록 가속하며 작아짐
+	const FVector Target = Player->GetActorLocation();
+	const float BaseScale = GetOrbScale();
+	bool bAllDone = true;
+	for (int32 i = 0; i < Orbs.Num(); ++i)
+	{
+		FWaxCoreOrb& Orb = Orbs[i];
+		if (Orb.bAbsorbed)
+		{
+			continue;
+		}
+		const float Alpha = FMath::Clamp((StateElapsed - Orb.FlyDelay) / D.CoreAbsorbFlySec, 0.0f, 1.0f);
+		Orb.Current = FMath::Lerp(Orb.FlyFrom, Target, FMath::InterpEaseIn(0.0f, 1.0f, Alpha, 2.0f));
+		if (Alpha >= 1.0f)
+		{
+			Orb.bAbsorbed = true;
+			OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Target, FVector(KINDA_SMALL_NUMBER)), true, false, true);
+			if (D.CoreOrbAbsorbSound)
+			{
+				UGameplayStatics::PlaySoundAtLocation(this, D.CoreOrbAbsorbSound, Target, D.CoreOrbAbsorbSoundVolume, FMath::FRandRange(0.95f, 1.15f));
+			}
+			continue;
+		}
+		bAllDone = false;
+		OrbInstances->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Orb.Current, FVector(BaseScale * (1.0f - 0.6f * Alpha))), true, false, true);
+	}
+	OrbInstances->MarkRenderStateDirty();
+	if (bAllDone)
+	{
+		FinishAbsorb();
+	}
+}
+
+void AWaxMonsterCore::FinishAbsorb()
+{
+	const int32 Exp = CoreData().CoreExpValue;
+	if (AWaxPpuLabCharacter* Character = Cast<AWaxPpuLabCharacter>(AbsorbTarget.Get()))
+	{
+		Character->AddCoreExp(Exp);
+	}
+	OnCoreAbsorbed.Broadcast(this, Exp);
+	CoreState = EWaxCoreState::Dead;
+	Destroy();
 }
 
 float AWaxMonsterCore::GetFillAlpha() const
