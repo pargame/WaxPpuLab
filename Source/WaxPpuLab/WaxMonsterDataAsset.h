@@ -453,6 +453,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0", ClampMax = "0.95"))
 	float ReviveFillStartRatio = 0.5f;
 
+	/** 코어가 맞은 뒤 부활 게이지가 다시 오르기까지 멈추는 시간 (초). 이 동안 연타하면 게이지를 0으로 만든 뒤 내구를 깎을 수 있음. 늘리면 부수기 쉬워짐 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
+	float ReviveRegenPauseAfterHitSec = 1.5f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	TObjectPtr<USoundBase> CoreBounceSound = nullptr;
 

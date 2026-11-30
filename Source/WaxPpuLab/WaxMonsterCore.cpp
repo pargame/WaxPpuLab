@@ -77,6 +77,7 @@ void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass
 	}
 
 	ReviveGauge = 0.0f;
+	ReviveRegenPauseRemaining = 0.0f;
 
 	// 온전한 동안 물리·충돌·바운스 소리는 CoreMesh가 맡고, 겉모습은 거기에 Kinematic으로 붙은 파편 GC가 보여 줌
 	Integrity = 1.0f;
@@ -172,7 +173,14 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 	}
 	else if (CoreState == EWaxCoreState::Dormant || CoreState == EWaxCoreState::Filling)
 	{
-		ReviveGauge = FMath::Min(1.0f, ReviveGauge + DeltaTime / FMath::Max(0.5f, CoreData().ReviveTotalSec));
+		if (ReviveRegenPauseRemaining > 0.0f)
+		{
+			ReviveRegenPauseRemaining = FMath::Max(0.0f, ReviveRegenPauseRemaining - DeltaTime);
+		}
+		else
+		{
+			ReviveGauge = FMath::Min(1.0f, ReviveGauge + DeltaTime / FMath::Max(0.5f, CoreData().ReviveTotalSec));
+		}
 		if (CoreState == EWaxCoreState::Dormant && ReviveGauge >= CoreData().ReviveFillStartRatio)
 		{
 			StartFill();
@@ -213,6 +221,7 @@ bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 	// 부활 게이지가 남아 있으면 그것만 되감고(남는 양은 버림), 0일 때만 내구를 깎음
 	const UWaxMonsterDataAsset& D = CoreData();
 	const float Damage = Payload.Strain / FMath::Max(1.0f, D.CoreHardness);
+	ReviveRegenPauseRemaining = D.ReviveRegenPauseAfterHitSec;
 	if (ReviveGauge > 0.0f)
 	{
 		ReviveGauge = FMath::Max(0.0f, ReviveGauge - Damage);
