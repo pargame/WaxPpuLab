@@ -296,6 +296,13 @@ void AWaxMonsterCore::Shatter()
 		return;
 	}
 
+	// 차오르다 게이지 0으로 오그라든 몬스터가 남아 있으면 함께 정리 (조각나면 부활 불가)
+	if (IsValid(FillingMonster))
+	{
+		FillingMonster->Destroy();
+	}
+	FillingMonster = nullptr;
+
 	CoreState = EWaxCoreState::Shattered;
 	StateElapsed = 0.0f;
 	AbsorbCenter = CoreGC->Bounds.Origin;
