@@ -53,6 +53,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "WaxMonster")
 	EWaxMonsterState GetMonsterState() const { return MonsterState; }
 
+	/** 코어에서 왁스가 차오르는 부활 시작: 멈춘 채 숨기고, 맞으면 코어로 넘김 */
+	void BeginReviveFill(AWaxMonsterCore* InReviveCore);
+
+	/** 차오른 구(중심·반경, 월드 cm) 안쪽만 보이게 몸·눈 머티리얼 마스크 갱신 */
+	void SetReviveFill(const FVector& Center, float Radius);
+
+	/** 부활 완료: 마스크를 풀고 이동·충돌·틱을 되살림 */
+	void FinishReviveFill();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxMonster")
 	TObjectPtr<USceneComponent> BodyPivot;
 
@@ -109,6 +118,12 @@ private:
 	void ApplyKnockbackNow(const FVector& Velocity, float DurationSec);
 	void DrawDebugStatus();
 	void UpdateEyeSupport();
+
+	UPROPERTY(Transient)
+	TObjectPtr<AWaxMonsterCore> ReviveCore;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UMaterialInstanceDynamic>> ReviveFillMaterials;
 
 	EWaxMonsterState MonsterState = EWaxMonsterState::Active;
 	float HitSlowdownRemaining = 0.0f;

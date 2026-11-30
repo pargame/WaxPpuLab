@@ -15,8 +15,10 @@ UENUM(BlueprintType)
 enum class EWaxCoreState : uint8
 {
 	Falling,
+	/** 바닥에 멈춤. 부활 게이지가 오르는 중 (채움 시작 비율 전까지 맨 코어) */
 	Dormant,
-	Reviving,
+	/** 부활 게이지가 채움 시작 비율을 넘어 몬스터 왁스가 차오르는 중 */
+	Filling,
 	/** 내구가 다해 조각남. 부활 불가 */
 	Shattered,
 	Dead
@@ -33,6 +35,7 @@ public:
 	AWaxMonsterCore();
 
 	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UFUNCTION(BlueprintCallable, Category = "WaxCore")
 	void InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass, UWaxMonsterDataAsset* InDataAsset, float InCapsuleHalfHeight);
@@ -48,6 +51,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "WaxCore")
 	float GetIntegrity() const { return Integrity; }
 
+	/** 부활 게이지 (0 맨 코어 → 채움 시작 비율에서 왁스 차오름 시작 → 1 부활) */
+	UFUNCTION(BlueprintPure, Category = "WaxCore")
+	float GetReviveGauge() const { return ReviveGauge; }
+
 	virtual bool ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload) override;
 
 	/** 코어 위에 상태·게이지 디버그 텍스트 표시 (몬스터의 bShowDebugStatus를 물려받음) */
@@ -56,9 +63,6 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
 	TObjectPtr<UStaticMeshComponent> CoreMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
-	TObjectPtr<UStaticMeshComponent> RevivePreviewMesh;
 
 	/** 깨지는 코어 겉모습. 온전한 동안은 CoreMesh(물리·충돌 담당, 숨김)에 Kinematic으로 붙어 따라감 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "WaxCore")
@@ -86,8 +90,11 @@ private:
 	void StartHitShake(const FVector& Direction);
 	void UpdateHitShake(float DeltaTime);
 	void DrawDebugStatus() const;
-	void BeginReviving();
-	void FinishReviving();
+	float GetFillAlpha() const;
+	void StartFill();
+	void CancelFill();
+	void UpdateFill();
+	void FinishRevive();
 
 	UPROPERTY(Transient)
 	TSubclassOf<AWaxMonsterBase> MonsterClassToRevive;
@@ -95,9 +102,15 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UWaxMonsterDataAsset> MonsterData;
 
+	/** 왁스가 차오르는 동안 멈춰 있는 부활 몬스터 */
+	UPROPERTY(Transient)
+	TObjectPtr<AWaxMonsterBase> FillingMonster;
+
 	EWaxCoreState CoreState = EWaxCoreState::Falling;
-	FVector ReviveTargetScale = FVector(1.85f, 1.85f, 1.85f);
-	FVector ReviveSpawnLocation = FVector::ZeroVector;
+	FVector FillStartCoreLocation = FVector::ZeroVector;
+	FVector FillTargetCoreLocation = FVector::ZeroVector;
+	float FillMaxRadius = 0.0f;
+	float ReviveGauge = 0.0f;
 	float MonsterCapsuleHalfHeight = 110.0f;
 	float StateElapsed = 0.0f;
 	float Integrity = 1.0f;

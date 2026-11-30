@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GeometryCollection/GeometryCollectionComponent.h"
 #include "GeometryCollection/GeometryCollectionObject.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -271,6 +272,12 @@ void AWaxMonsterBase::Tick(float DeltaTime)
 
 bool AWaxMonsterBase::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload)
 {
+	// 왁스가 차오르는 중에는 몸이 아직 실체가 아니므로 타격을 코어(부활 게이지)로 넘김
+	if (IsValid(ReviveCore))
+	{
+		return IWaxHittable::Execute_ReceiveWaxHit(ReviveCore, Payload);
+	}
+
 	if (MonsterState != EWaxMonsterState::Active)
 	{
 		return false;
@@ -328,6 +335,82 @@ bool AWaxMonsterBase::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload
 		}
 	}
 	return true;
+}
+
+void AWaxMonsterBase::BeginReviveFill(AWaxMonsterCore* InReviveCore)
+{
+	ReviveCore = InReviveCore;
+	SetActorTickEnabled(false);
+	if (ActiveLocomotion)
+	{
+		ActiveLocomotion->SetComponentTickEnabled(false);
+	}
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->DisableMovement();
+	}
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	// 차오르는 동안 몸속 코어는 떠오르는 코어 액터가 대신 보여 줌
+	if (CoreMesh)
+	{
+		CoreMesh->SetVisibility(false);
+	}
+
+	ReviveFillMaterials.Reset();
+	for (UGeometryCollectionComponent* GC : { ShellCollection.Get(), EyeLeftGC.Get(), EyeRightGC.Get() })
+	{
+		if (!GC || !GC->IsVisible())
+		{
+			continue;
+		}
+		for (int32 Slot = 0; Slot < GC->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* MID = GC->CreateDynamicMaterialInstance(Slot))
+			{
+				ReviveFillMaterials.Add(MID);
+			}
+		}
+	}
+	SetReviveFill(GetActorLocation(), 0.0f);
+}
+
+void AWaxMonsterBase::SetReviveFill(const FVector& Center, float Radius)
+{
+	for (UMaterialInstanceDynamic* MID : ReviveFillMaterials)
+	{
+		if (MID)
+		{
+			MID->SetVectorParameterValue(TEXT("ReviveCenter"), FLinearColor(Center.X, Center.Y, Center.Z, 1.0f));
+			MID->SetScalarParameterValue(TEXT("ReviveRadius"), Radius);
+		}
+	}
+}
+
+void AWaxMonsterBase::FinishReviveFill()
+{
+	ReviveCore = nullptr;
+	// 머티리얼 기본값과 같은 큰 반경으로 마스크를 풂
+	SetReviveFill(GetActorLocation(), 1.0e7f);
+	if (CoreMesh)
+	{
+		CoreMesh->SetVisibility(GetMonsterData().CoreMeshAsset != nullptr);
+	}
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->SetMovementMode(MOVE_Walking);
+	}
+	if (ActiveLocomotion)
+	{
+		ActiveLocomotion->SetComponentTickEnabled(true);
+	}
+	SetActorTickEnabled(true);
 }
 
 void AWaxMonsterBase::ApplyKnockbackNow(const FVector& Velocity, float DurationSec)

@@ -445,23 +445,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	FVector CorePopVelocityMax = FVector(90.0f, 90.0f, 175.0f);
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
-	bool bEnableCoreRevive = true;
+	/** 부활 게이지가 0%에서 100%까지 차는 시간 (초). 줄이면 빨리 부활 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.5"))
+	float ReviveTotalSec = 10.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core", meta = (ClampMin = "0.5"))
-	float CoreReviveDelaySec = 5.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core", meta = (ClampMin = "0.1"))
-	float ReviveGrowDuration = 0.85f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
-	TObjectPtr<UStaticMesh> RevivePreviewMeshAsset = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
-	TObjectPtr<UMaterialInterface> RevivePreviewMaterial = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
-	FVector RevivePreviewScale = FVector(1.85f, 1.85f, 1.85f);
+	/** 왁스가 차오르기 시작하는 부활 게이지 비율. 그 전까지는 맨 코어로 대기 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0", ClampMax = "0.95"))
+	float ReviveFillStartRatio = 0.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core")
 	TObjectPtr<USoundBase> CoreBounceSound = nullptr;
@@ -501,22 +491,6 @@ public:
 	/** 이 속도 아래면 정착한 것으로 봄 (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Settle", meta = (ClampMin = "0.0"))
 	float CoreSettleSpeedThreshold = 25.0f;
-
-	/** 부활 미리보기가 자라기 시작하는 크기 (최종 대비 비율) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ReviveStartScale = 0.08f;
-
-	/** 부활 성장 감속 곡선 지수. 키우면 처음에 빨리 커지고 끝에서 천천히 멈춤 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "1.0"))
-	float ReviveGrowEaseExp = 2.2f;
-
-	/** 부활 중 맥동 진폭 (크기 비율). 0이면 맥동 없음 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
-	float RevivePulseAmplitude = 0.05f;
-
-	/** 부활 동안 맥동 횟수 (반주기 단위). 키우면 더 자주 꿈틀거림 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Core|Revive", meta = (ClampMin = "0.0"))
-	float RevivePulseCycles = 5.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Eyes")
 	TObjectPtr<UGeometryCollection> EyeCollectionAsset = nullptr;

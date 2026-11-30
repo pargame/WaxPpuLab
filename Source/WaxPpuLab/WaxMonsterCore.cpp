@@ -28,15 +28,6 @@ AWaxMonsterCore::AWaxMonsterCore()
 	CoreMesh->SetLinearDamping(0.35f);
 	CoreMesh->SetAngularDamping(0.6f);
 
-	RevivePreviewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RevivePreviewMesh"));
-	RevivePreviewMesh->SetupAttachment(RootComponent);
-	RevivePreviewMesh->SetUsingAbsoluteLocation(true);
-	RevivePreviewMesh->SetUsingAbsoluteRotation(true);
-	RevivePreviewMesh->SetUsingAbsoluteScale(true);
-	RevivePreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	RevivePreviewMesh->SetReceivesDecals(false);
-	RevivePreviewMesh->SetVisibility(false);
-
 	// 파편 GC 기본 설정은 몬스터 파괴 부위와 같음 (ObjectType Dynamic, 온전한 동안 Kinematic 고정은 CorePart가 담당)
 	CoreGC = CreateDefaultSubobject<UGeometryCollectionComponent>(TEXT("CoreGC"));
 	CoreGC->SetupAttachment(RootComponent);
@@ -83,17 +74,9 @@ void AWaxMonsterCore::InitializeCore(TSubclassOf<AWaxMonsterBase> InMonsterClass
 		CoreMesh->SetWorldScale3D(MonsterData->CoreRelativeScale);
 		CoreMesh->SetLinearDamping(MonsterData->CoreLinearDamping);
 		CoreMesh->SetAngularDamping(MonsterData->CoreAngularDamping);
-
-		if (MonsterData->RevivePreviewMeshAsset)
-		{
-			RevivePreviewMesh->SetStaticMesh(MonsterData->RevivePreviewMeshAsset);
-		}
-		if (MonsterData->RevivePreviewMaterial)
-		{
-			RevivePreviewMesh->SetMaterial(0, MonsterData->RevivePreviewMaterial);
-		}
-		ReviveTargetScale = MonsterData->RevivePreviewScale;
 	}
+
+	ReviveGauge = 0.0f;
 
 	// 온전한 동안 물리·충돌·바운스 소리는 CoreMesh가 맡고, 겉모습은 거기에 Kinematic으로 붙은 파편 GC가 보여 줌
 	Integrity = 1.0f;
@@ -187,54 +170,65 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 			StateElapsed = 0.0f;
 		}
 	}
-	else if (CoreState == EWaxCoreState::Dormant)
+	else if (CoreState == EWaxCoreState::Dormant || CoreState == EWaxCoreState::Filling)
 	{
-		const bool bCanRevive = MonsterData && MonsterData->bEnableCoreRevive && MonsterClassToRevive != nullptr;
-		const float ReviveDelay = MonsterData ? MonsterData->CoreReviveDelaySec : 5.0f;
-		if (bCanRevive && StateElapsed >= ReviveDelay)
+		ReviveGauge = FMath::Min(1.0f, ReviveGauge + DeltaTime / FMath::Max(0.5f, CoreData().ReviveTotalSec));
+		if (CoreState == EWaxCoreState::Dormant && ReviveGauge >= CoreData().ReviveFillStartRatio)
 		{
-			BeginReviving();
+			StartFill();
 		}
-	}
-	else if (CoreState == EWaxCoreState::Reviving)
-	{
-		const float GrowDur = MonsterData ? FMath::Max(0.1f, MonsterData->ReviveGrowDuration) : 0.85f;
-		const float Alpha = FMath::Clamp(StateElapsed / GrowDur, 0.0f, 1.0f);
-		const UWaxMonsterDataAsset& D = CoreData();
-		const float Smooth = FMath::InterpEaseOut(D.ReviveStartScale, 1.0f, Alpha, D.ReviveGrowEaseExp);
-		const float Pulse = 1.0f + D.RevivePulseAmplitude * FMath::Sin(Alpha * PI * D.RevivePulseCycles) * (1.0f - Alpha);
-
-		RevivePreviewMesh->SetWorldScale3D(ReviveTargetScale * Smooth * Pulse);
-
-		if (Alpha >= 1.0f)
+		if (CoreState == EWaxCoreState::Filling)
 		{
-			FinishReviving();
+			if (ReviveGauge >= 1.0f)
+			{
+				FinishRevive();
+			}
+			else
+			{
+				UpdateFill();
+			}
 		}
 	}
 }
 
 bool AWaxMonsterCore::ReceiveWaxHit_Implementation(const FWaxHitPayload& Payload)
 {
-	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Reviving || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f)
+	if (CoreState == EWaxCoreState::Shattered || CoreState == EWaxCoreState::Dead || Payload.Radius <= 0.0f)
 	{
 		return false;
 	}
 
-	// 몸과 같은 피격 기준: 조각 중심이 타격 반경 안. 파편 GC가 없으면 통짜 메시 중심으로 판정
-	const bool bPieceHit = bHasBreakableCollection
-		? CorePart->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius)
-		: FVector::DistSquared(CoreMesh->Bounds.Origin, Payload.Center) <= FMath::Square(Payload.Radius);
+	// 몸과 같은 피격 기준: 조각 중심이 타격 반경 안. 파편 GC가 없으면 통짜 메시 중심으로 판정.
+	// 왁스가 차오르는 중에는 차오른 구에 닿기만 해도 맞음
+	const float FillRadius = CoreState == EWaxCoreState::Filling ? GetFillAlpha() * FillMaxRadius : 0.0f;
+	const bool bPieceHit = (FillRadius > 0.0f && FVector::Dist(CoreMesh->GetComponentLocation(), Payload.Center) <= Payload.Radius + FillRadius)
+		|| (bHasBreakableCollection
+			? CorePart->HasAttachedLeafCenterInRadius(Payload.Center, Payload.Radius)
+			: FVector::DistSquared(CoreMesh->Bounds.Origin, Payload.Center) <= FMath::Square(Payload.Radius));
 	if (!bPieceHit)
 	{
 		return false;
 	}
 
+	// 부활 게이지가 남아 있으면 그것만 되감고(남는 양은 버림), 0일 때만 내구를 깎음
 	const UWaxMonsterDataAsset& D = CoreData();
-	Integrity = FMath::Max(0.0f, Integrity - Payload.Strain / FMath::Max(1.0f, D.CoreHardness));
-	if (Integrity <= 0.0f)
+	const float Damage = Payload.Strain / FMath::Max(1.0f, D.CoreHardness);
+	if (ReviveGauge > 0.0f)
 	{
-		Shatter();
-		return true;
+		ReviveGauge = FMath::Max(0.0f, ReviveGauge - Damage);
+		if (CoreState == EWaxCoreState::Filling && ReviveGauge < D.ReviveFillStartRatio)
+		{
+			CancelFill();
+		}
+	}
+	else
+	{
+		Integrity = FMath::Max(0.0f, Integrity - Damage);
+		if (Integrity <= 0.0f)
+		{
+			Shatter();
+			return true;
+		}
 	}
 
 	StartHitShake(Payload.AimDirection);
@@ -299,69 +293,118 @@ void AWaxMonsterCore::DrawDebugStatus() const
 	{
 		return;
 	}
-	static const TCHAR* StateNames[] = { TEXT("Falling"), TEXT("Dormant"), TEXT("Reviving"), TEXT("Shattered"), TEXT("Dead") };
+	static const TCHAR* StateNames[] = { TEXT("Falling"), TEXT("Dormant"), TEXT("Filling"), TEXT("Shattered"), TEXT("Dead") };
 	const uint8 StateIndex = static_cast<uint8>(CoreState);
 	const FVector Origin = (bHasBreakableCollection && CoreGC ? CoreGC->Bounds.Origin : CoreMesh->Bounds.Origin);
-	const FString Text = FString::Printf(TEXT("%s  I %.0f%%"), StateIndex < UE_ARRAY_COUNT(StateNames) ? StateNames[StateIndex] : TEXT("?"), Integrity * 100.0f);
+	const FString Text = FString::Printf(TEXT("%s  R %.0f%%  I %.0f%%"), StateIndex < UE_ARRAY_COUNT(StateNames) ? StateNames[StateIndex] : TEXT("?"), ReviveGauge * 100.0f, Integrity * 100.0f);
 	DrawDebugString(GetWorld(), Origin + FVector(0.0f, 0.0f, 80.0f), Text, nullptr, FColor::Cyan, 0.0f, true, 1.2f);
 #endif
 }
 
-void AWaxMonsterCore::BeginReviving()
+float AWaxMonsterCore::GetFillAlpha() const
 {
-	CoreState = EWaxCoreState::Reviving;
-	StateElapsed = 0.0f;
-
-	FVector CoreLoc = CoreMesh->GetComponentLocation();
-	float GroundZ = CoreLoc.Z;
-	if (GetWorld())
-	{
-		FHitResult FloorHit;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(WaxCoreReviveFloor), false, this);
-		if (GetWorld()->LineTraceSingleByChannel(FloorHit, CoreLoc + FVector(0.0f, 0.0f, 150.0f), CoreLoc - FVector(0.0f, 0.0f, 400.0f), ECC_WorldStatic, Params))
-		{
-			GroundZ = FloorHit.ImpactPoint.Z;
-		}
-	}
-
-	ReviveSpawnLocation = FVector(CoreLoc.X, CoreLoc.Y, GroundZ + MonsterCapsuleHalfHeight + 2.0f);
-
-	CoreMesh->SetSimulatePhysics(false);
-	CoreMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	RevivePreviewMesh->SetWorldLocation(ReviveSpawnLocation);
-	RevivePreviewMesh->SetWorldRotation(FRotator::ZeroRotator);
-	RevivePreviewMesh->SetWorldScale3D(ReviveTargetScale * CoreData().ReviveStartScale);
-	RevivePreviewMesh->SetVisibility(true);
-
-	BP_OnCoreReviveStarted();
+	const float Start = CoreData().ReviveFillStartRatio;
+	return FMath::Clamp((ReviveGauge - Start) / FMath::Max(KINDA_SMALL_NUMBER, 1.0f - Start), 0.0f, 1.0f);
 }
 
-void AWaxMonsterCore::FinishReviving()
+void AWaxMonsterCore::StartFill()
 {
-	if (!GetWorld() || !MonsterClassToRevive)
+	UWorld* World = GetWorld();
+	if (!World || !MonsterClassToRevive)
 	{
-		Destroy();
 		return;
 	}
 
-	const FTransform SpawnTransform(FRotator::ZeroRotator, ReviveSpawnLocation, FVector::OneVector);
-	AWaxMonsterBase* Revived = GetWorld()->SpawnActorDeferred<AWaxMonsterBase>(
-		MonsterClassToRevive,
-		SpawnTransform,
-		nullptr,
-		nullptr,
-		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-
-	if (Revived)
+	const FVector CoreLoc = CoreMesh->GetComponentLocation();
+	float GroundZ = CoreLoc.Z;
+	FHitResult FloorHit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WaxCoreReviveFloor), false, this);
+	if (World->LineTraceSingleByChannel(FloorHit, CoreLoc + FVector(0.0f, 0.0f, 150.0f), CoreLoc - FVector(0.0f, 0.0f, 400.0f), ECC_WorldStatic, Params))
 	{
-		Revived->MonsterData = MonsterData;
-		Revived->FinishSpawning(SpawnTransform);
-		BP_OnCoreRevived(Revived);
+		GroundZ = FloorHit.ImpactPoint.Z;
 	}
 
+	const FTransform SpawnTransform(FRotator::ZeroRotator, FVector(CoreLoc.X, CoreLoc.Y, GroundZ + MonsterCapsuleHalfHeight + 2.0f), FVector::OneVector);
+	AWaxMonsterBase* Monster = World->SpawnActorDeferred<AWaxMonsterBase>(MonsterClassToRevive, SpawnTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Monster)
+	{
+		return;
+	}
+	Monster->MonsterData = MonsterData;
+	Monster->bShowDebugStatus = bShowDebugStatus;
+	Monster->FinishSpawning(SpawnTransform);
+
+	// 코어는 물리를 멈추고 몬스터 몸속 코어 자리로 떠오르며, 그 중심에서 왁스 마스크 구가 커짐
+	CoreMesh->SetSimulatePhysics(false);
+	CoreMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FillStartCoreLocation = CoreLoc;
+	FillTargetCoreLocation = Monster->CoreMesh ? Monster->CoreMesh->GetComponentLocation() : SpawnTransform.GetLocation();
+
+	FVector BoundsOrigin;
+	FVector BoundsExtent;
+	Monster->GetActorBounds(false, BoundsOrigin, BoundsExtent);
+	FillMaxRadius = 0.0f;
+	for (int32 Corner = 0; Corner < 8; ++Corner)
+	{
+		const FVector Point = BoundsOrigin + BoundsExtent * FVector((Corner & 1) ? 1.0f : -1.0f, (Corner & 2) ? 1.0f : -1.0f, (Corner & 4) ? 1.0f : -1.0f);
+		FillMaxRadius = FMath::Max(FillMaxRadius, static_cast<float>(FVector::Dist(Point, FillTargetCoreLocation)));
+	}
+
+	FillingMonster = Monster;
+	Monster->BeginReviveFill(this);
+	CoreState = EWaxCoreState::Filling;
+	UpdateFill();
+	BP_OnCoreReviveStarted();
+}
+
+void AWaxMonsterCore::CancelFill()
+{
+	if (FillingMonster)
+	{
+		FillingMonster->Destroy();
+		FillingMonster = nullptr;
+	}
+	CoreState = EWaxCoreState::Dormant;
+	CoreMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	CoreMesh->SetSimulatePhysics(true);
+}
+
+void AWaxMonsterCore::UpdateFill()
+{
+	if (!IsValid(FillingMonster))
+	{
+		FillingMonster = nullptr;
+		CancelFill();
+		return;
+	}
+	const float Alpha = GetFillAlpha();
+	const FVector CoreLoc = FMath::Lerp(FillStartCoreLocation, FillTargetCoreLocation, FMath::InterpEaseInOut(0.0f, 1.0f, Alpha, 2.0f));
+	CoreMesh->SetWorldLocation(CoreLoc);
+	FillingMonster->SetReviveFill(CoreLoc, Alpha * FillMaxRadius);
+}
+
+void AWaxMonsterCore::FinishRevive()
+{
+	AWaxMonsterBase* Revived = FillingMonster;
+	FillingMonster = nullptr;
+	if (IsValid(Revived))
+	{
+		Revived->FinishReviveFill();
+		BP_OnCoreRevived(Revived);
+	}
 	CoreState = EWaxCoreState::Dead;
 	Destroy();
+}
+
+void AWaxMonsterCore::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 차오르던 중 코어가 사라지면 반쯤 찬 몬스터도 함께 정리
+	if (IsValid(FillingMonster))
+	{
+		FillingMonster->Destroy();
+	}
+	FillingMonster = nullptr;
+	Super::EndPlay(EndPlayReason);
 }
 
 void AWaxMonsterCore::KillCore_Implementation()
