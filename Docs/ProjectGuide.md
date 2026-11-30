@@ -1,6 +1,6 @@
 # WaxPpuLab 프로젝트 가이드
 
-범용 언리얼 규칙(툴체인 `ue-on`, Hot Reload·재시작 절차, MCP, 파라미터 외부화)은 전역 `unreal-engine` 스킬을 따른다. 이 문서는 이 프로젝트에만 해당하는 사실과 불변 조건을 담는다. 상세 아키텍처·튜닝 항목은 [README.md](../README.md), 공격 시스템은 [Design/CombatAttackDesign.md](./Design/CombatAttackDesign.md), 코어 깨짐·부활·흡수는 [Design/CoreLifecycleDesign.md](./Design/CoreLifecycleDesign.md)를 본다.
+범용 언리얼 규칙(툴체인 `ue-on`, Hot Reload·재시작 절차, MCP, 파라미터 외부화)은 전역 `unreal-engine` 스킬을 따른다. 이 문서는 이 프로젝트에만 해당하는 사실과 불변 조건을 담는다. 상세 아키텍처·튜닝 항목은 [README.md](../README.md), 공격 시스템은 [Design/CombatAttackDesign.md](./Design/CombatAttackDesign.md)를 본다.
 
 ## 아키텍처 불변 조건
 
@@ -11,6 +11,7 @@
 - **파편 수명**: `RemoveOnMaxSleep` 대신 엔진 `RemoveOnBreak` 축소 제거(`bAllowRemovalOnBreak = true`, `bAllowRemovalOnSleep = false`, GC 에셋 `bScaleOnRemoval = true`)를 쓰고, 시간 값의 원본은 몬스터 DA 부위 설정(`ShellPart`/`EyePart`)이다. 엔진 소스는 수정하지 않는다.
 - **조각은 이동을 막지 않음**: 떨어진 조각은 공격·몬스터 몸·발걸음 파편 차기에 일방적으로 밀리고 조각끼리·바닥·벽과만 부딪힌다. 파괴 부위 GC는 `Pawn`을 무시하고(캐릭터 캡슐 이동과 서로 무시), 떨어진 낱개 조각에는 `WaxLooseFragment` 충돌 프로필(`Config/DefaultEngine.ini`, PhysicsBody·Pawn/Visibility 무시)을 입혀 발 IK(`CR_Mannequin_FootIK`의 Visibility 트레이스)·공격 판정에 걸리지 않게 한다. 몬스터 이동용 쿼리도 `ECC_PhysicsBody`를 무시한다. 조각 최대 속도는 엔진 파티클 속도 상한(`MaxLinearSpeedSq`/`MaxAngularSpeedSq`)으로 자르며 값은 DA 부위 설정이 원본이다.
 - **Kinematic은 본체 하나만**: 파괴 부위에서 몸에 붙어 따라가는 Kinematic 상태는 남은 본체 덩어리에만 허용하고, 타격 시 Dynamic 전환 필드를 쓰지 않는다(본체가 몸에서 떨어져 나가고 수명 타이머가 흐름).
+- **코어 생애주기(공통 규칙, 몬스터별 차이는 DA의 코어 단단함뿐)**: 모든 코어는 부활하고, 흡수는 조각난 뒤에만 된다. 부활 게이지(0% 맨 코어 → 50% 왁스 차오름 시작 → 100% 부활)는 시간에 따라 오르고, 코어 내구(100% → 0%)는 회복하지 않는다. 타격량은 `공격 Strain ÷ 코어 단단함`이다. 부활 게이지가 0%보다 크면 부활 게이지만 깎고(왁스 되감기) 남는 양은 내구로 넘기지 않는다. 부활 게이지가 0%일 때만 내구를 깎는다. 조각남은 원형/완전 조각 2단계뿐이고, 조각나면 부활은 영구히 막히며 플레이어가 가까이 오면 조각 전부가 동시에 흡수된다.
 
 ## 저장소·협업
 
