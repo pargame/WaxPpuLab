@@ -1,6 +1,6 @@
 # WaxPpuLab 프로젝트 가이드
 
-범용 언리얼 규칙(툴체인 `ue-on`, Hot Reload·재시작 절차, MCP, 파라미터 외부화)은 전역 `unreal-engine` 스킬을 따른다. 이 문서는 이 프로젝트에만 해당하는 사실과 불변 조건을 담는다. 상세 아키텍처·튜닝 항목은 [README.md](../README.md), 공격 시스템은 [Design/CombatAttackDesign.md](./Design/CombatAttackDesign.md)를 본다.
+범용 언리얼 규칙(툴체인 `ue-on`, Hot Reload·재시작 절차, MCP, 파라미터 외부화)은 전역 `unreal-engine` 스킬을 따른다. 이 문서는 이 프로젝트에만 해당하는 사실과 불변 조건을 담는다. 상세 아키텍처·튜닝 항목은 [README.md](../README.md), 공격 시스템은 [Design/CombatAttackDesign.md](./Design/CombatAttackDesign.md), 코어 깨짐·부활·흡수는 [Design/CoreLifecycleDesign.md](./Design/CoreLifecycleDesign.md)를 본다.
 
 ## 아키텍처 불변 조건
 
