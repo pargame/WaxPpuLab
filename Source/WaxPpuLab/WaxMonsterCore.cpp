@@ -182,6 +182,16 @@ void AWaxMonsterCore::Tick(float DeltaTime)
 	}
 	if (CoreState == EWaxCoreState::Orbs)
 	{
+		// 조각은 전부 구체로 바뀌므로, 줄어드는 시간이 끝나면 덩어리로 남은 파편까지 모두 숨김
+		if (CoreGC->IsVisible() && StateElapsed >= CoreData().CorePart.FragmentShrinkSecRange.Y)
+		{
+			if (bShowDebugStatus)
+			{
+				UE_LOG(LogTemp, Log, TEXT("WaxCore HideFragments activeClusters=%d"), CorePart->CountActiveClusters());
+			}
+			CoreGC->SetVisibility(false);
+			CoreGC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
 		UpdateOrbs();
 		return;
 	}

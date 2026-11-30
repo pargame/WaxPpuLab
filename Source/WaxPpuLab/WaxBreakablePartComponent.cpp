@@ -848,6 +848,29 @@ void UWaxBreakablePartComponent::GetBrokenLeafWorldCenters(TArray<FVector>& OutC
 	}
 }
 
+int32 UWaxBreakablePartComponent::CountActiveClusters() const
+{
+	FGeometryDynamicCollection* Dyn = Collection ? Collection->GetDynamicCollection() : nullptr;
+	if (!Dyn || NodeLeaves.Num() != Dyn->GetNumTransforms())
+	{
+		return INDEX_NONE;
+	}
+	const FGeometryCollectionDynamicStateFacade DynamicState(*Dyn);
+	if (!DynamicState.IsValid())
+	{
+		return INDEX_NONE;
+	}
+	int32 Count = 0;
+	for (int32 Node = 0; Node < NodeLeaves.Num(); ++Node)
+	{
+		if (NodeLeaves[Node].Num() > 1 && DynamicState.IsActive(Node))
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
 bool UWaxBreakablePartComponent::IsLeafAttached(const FGeometryCollectionDynamicStateFacade& DynamicState, const FGeometryDynamicCollection& Dyn, int32 Leaf) const
 {
 	// 엔진 동적 상태로 부착 판정: 잎에서 현재 부모를 따라 올라가 처음 만나는 활성 노드(또는 내부 클러스터)가 Kinematic이면 부착.

@@ -85,6 +85,9 @@ public:
 	/** 모든 조각(잎)의 현재 월드 중심 (물리 결과 기준). 산산조각 난 뒤에 씀 */
 	void GetBrokenLeafWorldCenters(TArray<FVector>& OutCenters);
 
+	/** 아직 덩어리(자식이 있는 노드)로 활성인 개수. 디버그 로그용 */
+	int32 CountActiveClusters() const;
+
 	bool IsReleased() const { return bReleased; }
 
 	/** 마지막 깨짐 이벤트 시각 (초). 깨진 적 없으면 음수 */
